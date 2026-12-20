@@ -1,6 +1,6 @@
 import { ROOM, ROOMITEMS, LAYOUT } from './data.js';
 import { occasion } from './seasonal.js';
-import { Room, roundRect } from './room.js';
+import { Room, roundRect, REWARDS } from './room.js';
 import { Tank } from './tank.js';
 import { Game, TEST } from './game.js';
 import { UI } from './ui.js';
@@ -152,7 +152,12 @@ let flash = 0;
 const WNAME = (e) => (e.storm ? 'Fırtınalı' : e.snow > 0.3 ? 'Karlı' : e.rain > 0.3 ? 'Yağmurlu' : e.cloud > 0.3 ? 'Bulutlu' : 'Açık');
 
 // ---------- Eylemler ----------
-const focus = new Focus(game, (msg) => { snd.chime(0.9); ui.toast(msg, 4500); ui.updateLaptop(); });
+const focus = new Focus(game, (msg) => {
+  snd.chime(0.9); ui.toast(msg, 4500); ui.updateLaptop();
+  // yeni ödül açıldı mı?
+  const s = S(), seen = s.rewardsSeen || (s.rewardsSeen = []), tot = (s.focus && s.focus.total) || 0;
+  for (const rw of REWARDS) if (tot >= rw.min && !seen.includes(rw.id)) { seen.push(rw.id); setTimeout(() => ui.banner('Yeni ödül', rw.ico + ' ' + rw.name, rw.desc + ' Düzenle → Ödüller'), 1500); }
+});
 const actions = {
   focus,
   toggleView() { setView(view === 'room' ? 'tank' : 'room'); },
@@ -604,6 +609,7 @@ function tap(x, y) {
     }
     if (id === 'curtain') return toggleCurtain(s);
     if (id === 'lamp') { s.room.lampOn = !s.room.lampOn; snd.click(); return; }
+    if (id === 'moonlamp') { s.room.moonOn = s.room.moonOn === false; snd.click(); return; }
     if (id === 'pendant') { s.room.pendantOn = s.room.pendantOn === false; snd.click(); return; }
     if (id === 'candles') {
       s.room.candlesOn = s.room.candlesOn === false;

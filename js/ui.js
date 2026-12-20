@@ -7,7 +7,7 @@ import { CHANNELS, NET_STATIONS } from './music.js';
 import { AMBIENCES } from './ambience.js';
 import * as NR from './netradio.js';
 import { CITIES, CITY_GROUPS, wxIcon, wxName } from './weather.js';
-import { POSTIT_COLORS, DESK_STYLES, CHAIR_STYLES, WALL_COLORS, WALL_PATTERNS, FLOORS, SHELF_STYLES, SHELF_SHAPES } from './room.js';
+import { POSTIT_COLORS, DESK_STYLES, CHAIR_STYLES, WALL_COLORS, WALL_PATTERNS, FLOORS, SHELF_STYLES, SHELF_SHAPES, REWARDS, CAT_COATS, COLLARS } from './room.js';
 import { fmt, clamp } from './util.js';
 import { TEST } from './game.js';
 import { TECHS, TIPS, fmt as ffmt } from './focus.js';
@@ -1076,6 +1076,7 @@ export class UI {
   }
 
   // ---------- Düzenle: masa, oda, pencere ----------
+  unlocked(id) { const rw = REWARDS.find((x) => x.id === id); return TEST || !rw || ((this.game.s.focus && this.game.s.focus.total) || 0) >= rw.min; }
   renderEdit() {
     const s = this.game.s, it = s.deskItems || {}, tab = this.editTab || 'desk';
     const ITEMS = [['lamp', '💡', 'Masa lambası'], ['mug', '🍵', 'Çay / kahve'], ['dclock', '⏰', 'Dijital saat'], ['calendar', '📅', 'Masa takvimi'], ['frame', '🖼', 'Fotoğraf çerçevesi'], ['pencup', '✏️', 'Kalemlik'], ['plantd', '🪴', 'Sukulent'], ['headphones', '🎧', 'Kulaklık'], ['books', '📚', 'Kitap yığını'], ['board', '🖍', 'Beyaz tahta']];
@@ -1099,20 +1100,29 @@ export class UI {
         <h4>Duvar rengi</h4>
         <div class="swatches">${WALL_COLORS.map((c) => `<button data-wc="${c}" class="${curWall === c ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>
         <h4>Duvar deseni</h4>
-        <div class="patchips">${Object.entries(WALL_PATTERNS).map(([k, n]) => `<button data-wp="${k}" class="${(D.pat || 'plain') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <div class="patchips">${Object.entries(WALL_PATTERNS).filter(([k]) => k !== 'stars' || this.unlocked('stars')).map(([k, n]) => `<button data-wp="${k}" class="${(D.pat || 'plain') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
         <h4>Zemin</h4>
-        <div class="swatches">${Object.entries(FLOORS).map(([k, f]) => `<button data-fl="${k}" class="${(D.floor || 'oak') === k ? 'on' : ''}" style="background:linear-gradient(${f[1]}, ${f[2]})"><span>${f[0]}</span></button>`).join('')}</div>
+        <div class="swatches">${Object.entries(FLOORS).filter(([k]) => k !== 'terrazzo' || this.unlocked('terrazzo')).map(([k, f]) => `<button data-fl="${k}" class="${(D.floor || 'oak') === k ? 'on' : ''}" style="background:linear-gradient(${f[1]}, ${f[2]})"><span>${f[0]}</span></button>`).join('')}</div>
         <h4>Kitaplık</h4>
         <div class="swatches">${Object.entries(SHELF_STYLES).map(([k, f]) => `<button data-sh="${k}" class="${(D.shelf || 'walnut') === k ? 'on' : ''}" style="background:linear-gradient(${f[1]} 0 30%, ${f[3]} 30%)"><span>${f[0]}</span></button>`).join('')}</div>
         <div class="patchips">${Object.entries(SHELF_SHAPES).map(([k, n]) => `<button data-ssh="${k}" class="${(D.shelfShape || 'classic') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
         <h4>Perde, halı, akvaryum dolabı ve eşyalar</h4><button class="big-btn" id="goRoomShop">🛋 Oda eşyalarını aç</button>
         <h4>Hızlı ışık</h4>
         <div class="toggles">${[['floorlamp', '🛋', 'Ayaklı abajur', s.room.lampOn], ['pendant', '💡', 'Tavan lambası', s.room.pendantOn !== false], ['candles', '🕯', 'Mumlar', s.room.candlesOn !== false], ['desklamp', '🔆', 'Masa lambası', s.desk && s.desk.lamp]].map(([k, ic, n, on]) => `<button class="tg ${on ? 'on' : ''}" data-light="${k}"><span>${ic}</span>${n}</button>`).join('')}</div>`;
+    } else if (tab === 'rew') {
+      const D = s.design || {}, tot = (s.focus && s.focus.total) || 0;
+      const nx = REWARDS.find((rw) => tot < rw.min);
+      body = `<p class="sub">Odaklandıkça köşen güzelleşir. Toplam odak: <b>${Math.floor(tot / 60)} sa ${tot % 60} dk</b>${nx && !TEST ? ` · sıradaki ödüle ${nx.min - tot} dk` : ''}</p>
+        <div class="rw-list">${REWARDS.map((rw) => { const ok = this.unlocked(rw.id); return `<div class="rw ${ok ? 'ok' : ''}"><span class="rw-i">${ok ? rw.ico : '🔒'}</span><div><b>${rw.name}</b><small>${rw.desc}</small>${ok ? '' : `<em><i style="width:${Math.min(100, (tot / rw.min) * 100)}%"></i></em><small>${Math.floor(rw.min / 60)} saat odak</small>`}</div></div>`; }).join('')}</div>
+        ${this.unlocked('coats') ? `<h4>Kedinin rengi</h4><div class="swatches">${Object.entries(CAT_COATS).map(([k, c]) => `<button data-coat="${k}" class="${(D.catCoat || 'tabby') === k ? 'on' : ''}" style="background:linear-gradient(135deg, ${c[1]} 0 55%, ${c[3]} 55%)"><span>${c[0]}</span></button>`).join('')}</div>` : ''}
+        ${this.unlocked('collar') ? `<h4>Tasma</h4><div class="swatches">${COLLARS.map((c, i) => `<button data-collar="${i}" class="${D.collar === i ? 'on' : ''}" style="background:${c}"></button>`).join('')}<button data-collar="-1" class="${D.collar == null ? 'on' : ''}"><span>Yok</span></button></div>` : ''}
+        ${this.unlocked('moon') ? `<div class="toggles"><button class="tg ${D.moon ? 'on' : ''}" data-moon="1"><span>🌕</span>Ay lambası</button></div>` : ''}
+        ${this.unlocked('stars') || this.unlocked('terrazzo') ? '<p class="sub">Yıldızlı duvar ve terrazzo zemin: Düzenle → Oda sekmesinde.</p>' : ''}`;
     } else {
       body = `<p class="sub">Pencere manzaran ve şehir.</p><button class="big-btn" id="goCity">🏙 Şehir ve manzara seç</button>`;
     }
     $('sheetBody').innerHTML = `<h3>Düzenle</h3>
-      <div class="tabs">${[['desk', 'Masa'], ['room', 'Oda'], ['win', 'Pencere']].map(([k, n]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
+      <div class="tabs">${[['desk', 'Masa'], ['room', 'Oda'], ['rew', '🏆 Ödüller'], ['win', 'Pencere']].map(([k, n]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
     $('sheetBody').querySelectorAll('[data-et]').forEach((b) => (b.onclick = () => { this.editTab = b.dataset.et; this.renderEdit(); }));
     $('sheetBody').querySelectorAll('[data-it]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.it;
@@ -1131,6 +1141,9 @@ export class UI {
     $('sheetBody').querySelectorAll('[data-fl]').forEach((b) => (b.onclick = () => des('floor', b.dataset.fl)));
     $('sheetBody').querySelectorAll('[data-sh]').forEach((b) => (b.onclick = () => des('shelf', b.dataset.sh)));
     $('sheetBody').querySelectorAll('[data-ssh]').forEach((b) => (b.onclick = () => des('shelfShape', b.dataset.ssh)));
+    $('sheetBody').querySelectorAll('[data-coat]').forEach((b) => (b.onclick = () => des('catCoat', b.dataset.coat)));
+    $('sheetBody').querySelectorAll('[data-collar]').forEach((b) => (b.onclick = () => des('collar', +b.dataset.collar < 0 ? null : +b.dataset.collar)));
+    $('sheetBody').querySelectorAll('[data-moon]').forEach((b) => (b.onclick = () => des('moon', !(s.design || {}).moon)));
     $('sheetBody').querySelectorAll('[data-light]').forEach((b) => (b.onclick = () => { this.a.light(b.dataset.light); this.renderEdit(); }));
     const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
     on('pickPhoto', () => this.a.pickPhoto());

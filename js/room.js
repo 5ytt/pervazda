@@ -10,8 +10,18 @@ const F = ROOM.FLOOR;
 const SHELF = { x: LAYOUT.SHELF_X, y: 250, w: 360, h: F - 250 };
 const WIN = LAYOUT.WIN;
 export const WALL_COLORS = ['#cbd5c0', '#ece2cf', '#c4d8e2', '#d9ad94', '#e8c8c0', '#d6cce4', '#f1dcb4', '#b9cbb8', '#9fb3a6', '#33405a', '#4a3a3a', '#e9e6e0'];
-export const WALL_PATTERNS = { plain: 'Düz', stripe: 'Çizgili', wainscot: 'Lambri', brick: 'Tuğla', flower: 'Çiçekli', dots: 'Puantiye', grid: 'Ekose' };
-export const FLOORS = { oak: ['Meşe', '#b88c62', '#8a6342'], light: ['Açık Ahşap', '#dcc39c', '#b89b72'], walnut: ['Ceviz', '#7a5236', '#4e321f'], herring: ['Balıksırtı', '#c49a6c', '#946c46'], tile: ['Karo', '#e6dccb', '#c9bba4'], grey: ['Gri Parke', '#a8a29a', '#7a746c'] };
+export const WALL_PATTERNS = { plain: 'Düz', stripe: 'Çizgili', wainscot: 'Lambri', brick: 'Tuğla', flower: 'Çiçekli', dots: 'Puantiye', grid: 'Ekose', stars: '✦ Yıldızlı' };
+// Odak saatiyle açılan ödüller (dakika cinsinden eşik)
+export const REWARDS = [
+  { id: 'coats', min: 60, ico: '🐈', name: 'Kedi renkleri', desc: 'Kedine yeni bir tüy rengi seç.' },
+  { id: 'stars', min: 180, ico: '✦', name: 'Yıldızlı duvar', desc: 'Duvarına minik altın yıldızlar.' },
+  { id: 'collar', min: 360, ico: '🔔', name: 'Çıngıraklı tasma', desc: 'Kedine renkli bir tasma tak.' },
+  { id: 'terrazzo', min: 600, ico: '◐', name: 'Terrazzo zemin', desc: 'Renkli taş parçacıklı şık bir zemin.' },
+  { id: 'moon', min: 1200, ico: '🌕', name: 'Ay lambası', desc: 'Kitaplığın üstünde parlayan bir ay.' },
+];
+export const CAT_COATS = { tabby: ['Tekir', '#e2a35e', '#b06d35', '#f7e6cc'], grey: ['Duman', '#9aa0a8', '#6c727a', '#e6e8ec'], black: ['Kömür', '#3a3a40', '#26262a', '#5a5a62'], cream: ['Süt', '#f3e6d2', '#d9c2a2', '#fffaf2'], ginger: ['Zencefil', '#d9773a', '#a8521f', '#f6d9b8'] };
+export const COLLARS = ['#e8506a', '#3f8f98', '#f2c14e', '#7a5cc4', '#4f8a4a'];
+export const FLOORS = { terrazzo: ['Terrazzo', '#e9e1d6', '#cfc4b4'], oak: ['Meşe', '#b88c62', '#8a6342'], light: ['Açık Ahşap', '#dcc39c', '#b89b72'], walnut: ['Ceviz', '#7a5236', '#4e321f'], herring: ['Balıksırtı', '#c49a6c', '#946c46'], tile: ['Karo', '#e6dccb', '#c9bba4'], grey: ['Gri Parke', '#a8a29a', '#7a746c'] };
 export const SHELF_STYLES = { walnut: ['Ceviz', '#8a5e3c', '#6a4329', '#5a3a24'], oak: ['Meşe', '#c99a6b', '#9c7048', '#7a5636'], white: ['Beyaz', '#f2efe9', '#d6cfc3', '#c9c0b2'], sage: ['Adaçayı', '#9fb39a', '#7d9478', '#6a8066'], black: ['Siyah', '#3a3a3e', '#26262a', '#1c1c20'], pink: ['Pudra', '#e8c3bd', '#cfa39c', '#b88a84'] };
 export const SHELF_SHAPES = { classic: 'Klasik', arch: 'Kemerli', crown: 'Taç Pervazlı', legs: 'Ayaklı' };
 export const DESK_STYLES = {
@@ -117,7 +127,20 @@ export class Room {
     ctx.fillRect(-3000, F, ROOM.W + 6000, 3000);
     ctx.strokeStyle = D.floor === 'tile' ? 'rgba(120,100,80,0.25)' : 'rgba(70,45,25,0.22)';
     ctx.lineWidth = 2;
-    if (D.floor === 'tile') {
+    if (D.floor === 'terrazzo') {
+      const rr = seeded(77), cols = ['#c86f5a', '#5f8f86', '#d9b25a', '#8d8a86', '#f4f0ea'];
+      ctx.globalAlpha = 0.55;
+      for (let i = 0; i < 2600; i++) {
+        const y = F + Math.pow(rr(), 1.2) * 700, k = 0.6 + (y - F) / 260, x = -400 + rr() * (ROOM.W + 800);
+        ctx.fillStyle = cols[i % cols.length];
+        const a = (1.2 + rr() * 2.2) * k;
+        ctx.beginPath(); ctx.moveTo(x - a, y); ctx.lineTo(x - a * 0.2, y - a * 0.45); ctx.lineTo(x + a, y - a * 0.1); ctx.lineTo(x + a * 0.3, y + a * 0.4); ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // büyük derzli karolar
+      ctx.strokeStyle = 'rgba(120,100,80,0.14)'; ctx.lineWidth = 1.5;
+      for (let i = 0, y = F + 60; y < F + 1400; i++, y += 60 + i * 14) { ctx.beginPath(); ctx.moveTo(-3000, y); ctx.lineTo(ROOM.W + 3000, y); ctx.stroke(); }
+    } else if (D.floor === 'tile') {
       for (let i = 0, y = F + 26; y < F + 1400; i++, y += 26 + i * 6) { ctx.beginPath(); ctx.moveTo(-3000, y); ctx.lineTo(ROOM.W + 3000, y); ctx.stroke(); }
       for (let x = -3000; x < ROOM.W + 3000; x += 90) { ctx.beginPath(); ctx.moveTo(x, F); ctx.lineTo(ROOM.W / 2 + (x - ROOM.W / 2) * 3, F + 1400); ctx.stroke(); }
     } else if (D.floor === 'herring') {
@@ -155,6 +178,7 @@ export class Room {
     if (this.has(s, 'candles')) this.drawCandles(ctx, env, false);
     this.drawClock(ctx, env);
     this.drawShelf(ctx, env);
+    if ((s.design || {}).moon) this.drawMoonLamp(ctx, env);
     if (!env.watch) { this.drawDesk(ctx, env); this.drawBoard(ctx, env); }
     if (this.has(s, 'frames')) this.drawFrames(ctx, env);
     if (this.has(s, 'wallshelf')) this.drawWallShelf(ctx, env);
@@ -915,6 +939,21 @@ export class Room {
     if (this.bird.st === 'perch' && this.birdPos) this.regions.push({ id: 'bird', x: this.birdPos.x - 34, y: this.birdPos.y - 50, w: 68, h: 56 });
   }
 
+  // ---------- Ödül: kitaplığın üstünde ay lambası ----------
+  drawMoonLamp(ctx, env) {
+    const x = SHELF.x + 290, base = SHELF.y - 2, r0 = 26, on = env.s.room.moonOn !== false;
+    ctx.fillStyle = '#6a4a32';
+    roundRect(ctx, x - 22, base - 8, 44, 8, 3); ctx.fill();
+    const g = ctx.createRadialGradient(x - 8, base - r0 - 18, 3, x, base - r0 - 8, r0);
+    g.addColorStop(0, on ? '#fffbe8' : '#f1ece0'); g.addColorStop(1, on ? '#f3d58a' : '#d8d0c0');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, base - r0 - 8, r0, 0, TAU); ctx.fill();
+    ctx.fillStyle = on ? 'rgba(200,160,80,0.35)' : 'rgba(120,110,95,0.25)';
+    for (const [dx, dy, rr] of [[-9, -6, 6], [8, 4, 4], [2, -14, 3], [-4, 10, 3.5], [12, -8, 2.5]]) { ctx.beginPath(); ctx.arc(x + dx, base - r0 - 8 + dy, rr, 0, TAU); ctx.fill(); }
+    this.moonPos = on ? { x, y: base - r0 - 8 } : null;
+    this.regions.push({ id: 'moonlamp', x: x - 32, y: base - r0 * 2 - 16, w: 64, h: r0 * 2 + 16 });
+  }
+
   // ---------- Pencere pervazına konan serçe ----------
   drawBird(ctx, env, x, y, w, h) {
     const b = this.bird;
@@ -1281,7 +1320,15 @@ export class Room {
   drawWallPattern(ctx, pat, wall, dark) {
     const L = -3000, Wd = ROOM.W + 6000;
     const ink = (a) => (dark ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`);
-    if (pat === 'plain') {
+    if (pat === 'stars') {
+      for (let i = 0, x = L; x < L + Wd; i++, x += 70) for (let k = 0, y = 40 + (i % 2) * 35; y < F - 40; k++, y += 70) {
+        const s = 4 + ((i * 7 + k * 3) % 3);
+        ctx.fillStyle = dark ? 'rgba(255,220,140,0.55)' : 'rgba(190,140,50,0.35)';
+        ctx.beginPath();
+        for (let p = 0; p < 8; p++) { const a = (p * Math.PI) / 4, rr = p % 2 ? s * 0.35 : s; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        ctx.fill();
+      }
+    } else if (pat === 'plain') {
       ctx.fillStyle = ink(0.018);
       for (let x = L; x < L + Wd; x += 44) ctx.fillRect(x, 0, 2, F);
     } else if (pat === 'stripe') {
@@ -2933,7 +2980,17 @@ export class Room {
   // Kedi: halıdaki minderinde uyur; odak turu bitince uyanıp gerinir, sonra pencereyi izler.
   drawCat(ctx, env, tank) {
     const x = LAYOUT.CAT_X, y = F + 58, t = env.t, c = this.cat, n = env.night;
-    const fur = css(mix('#e2a35e', '#141820', n * 0.25)), dark = css(mix('#b06d35', '#141820', n * 0.25)), cream = css(mix('#f7e6cc', '#141820', n * 0.2));
+    const D = env.s.design || {}, coat = CAT_COATS[D.catCoat] || CAT_COATS.tabby;
+    const fur = css(mix(coat[1], '#141820', n * 0.25)), dark = css(mix(coat[2], '#141820', n * 0.25)), cream = css(mix(coat[3], '#141820', n * 0.2));
+    const collar = (hx, hy, r0, rot = 0) => {
+      if (D.collar == null) return;
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(rot);
+      ctx.strokeStyle = COLLARS[D.collar % COLLARS.length]; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(0, r0 * 0.78, r0 * 0.62, r0 * 0.22, 0, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+      ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(0, r0 * 1.02, 3.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(120,80,0,0.6)'; ctx.fillRect(-0.6, r0 * 1.02, 1.2, 2.4);
+      ctx.restore();
+    };
     ctx.save();
     ctx.translate(x, y);
     // minder
@@ -2989,6 +3046,7 @@ export class Room {
       ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 2;
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(hx + s * 8, hy - 1, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
       face(hx, hy, 18);
+      collar(hx, hy, 18, -0.5);
       // Zzz
       ctx.fillStyle = `rgba(255,255,255,${0.55 - n * 0.1})`; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
       for (let i = 0; i < 3; i++) { const k = ((t * 0.35 + i / 3) % 1); ctx.globalAlpha = Math.sin(k * Math.PI); ctx.font = `700 ${11 + k * 9}px sans-serif`; ctx.fillText('z', hx + 18 + k * 24, hy - 26 - k * 42); }
@@ -3037,6 +3095,7 @@ export class Room {
       eyesOpen(hx - 9, hy - 1, lookB ? 2 : 1.4, lookB ? -2.2 : -0.6);
       eyesOpen(hx + 9, hy - 1, lookB ? 2 : 1.4, lookB ? -2.2 : -0.6);
       face(hx, hy, 20);
+      collar(hx, hy, 22);
       this.catPos = { x: x + hx, y: y - 12 + hy - 20 };
     }
     ctx.restore();
@@ -3107,6 +3166,11 @@ export class Room {
       ctx.beginPath();
       ctx.ellipse(x, F + 20, 220, 50, 0, 0, TAU);
       ctx.fill();
+    }
+    if (this.moonPos && (s.design || {}).moon) {
+      const { x, y } = this.moonPos, g = ctx.createRadialGradient(x, y, 10, x, y, 260);
+      g.addColorStop(0, `rgba(255,220,150,${0.22 + env.night * 0.3})`); g.addColorStop(1, 'rgba(255,220,150,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 260, y - 260, 520, 520);
     }
     if (this.has(s, 'fairy')) this.drawFairy(ctx, env, true);
     if (this.has(s, 'candles')) this.drawCandles(ctx, env, true);

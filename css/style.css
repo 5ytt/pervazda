@@ -1033,3 +1033,11 @@ body.watch #watchHud { visibility: visible; transition: opacity .6s; }
 .mix-presets.mine .save { background: transparent; border: 1px dashed rgba(255,255,255,0.35); }
 #whAmb { opacity: 0.6; }
 #whAmb.on { opacity: 1; }
+.rw-list { display: grid; gap: 8px; }
+.rw { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.06); opacity: 0.75; }
+.rw.ok { opacity: 1; background: rgba(255,207,154,0.14); }
+.rw-i { font-size: 24px; width: 32px; text-align: center; }
+.rw b { display: block; font-size: 14px; }
+.rw small { display: block; font-size: 12px; opacity: 0.8; }
+.rw em { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); margin: 6px 0 3px; overflow: hidden; }
+.rw em i { display: block; height: 100%; background: #ffcf9a; }
