@@ -487,7 +487,7 @@ function mediaMeta() {
   if (!('mediaSession' in navigator)) return;
   const r = S().radio, net = r.src === 'net' && r.net;
   try {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: net ? r.net.name : CHANNELS[r.ch].name, artist: net ? (r.net.tag || 'İnternet radyosu') : CHANNELS[r.ch].freq + ' · yerel', album: 'Sakin Sular · Çalışma Köşesi', artwork: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: net ? r.net.name : CHANNELS[r.ch].name, artist: net ? (r.net.tag || 'İnternet radyosu') : CHANNELS[r.ch].freq + ' · yerel', album: 'Pervazda · Çalışma Köşesi', artwork: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
     navigator.mediaSession.playbackState = r.on ? 'playing' : 'paused';
   } catch (e) {}
   if (power) power.media();

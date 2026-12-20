@@ -1107,3 +1107,5 @@ body.whdim .wh-moon { opacity: 0; }
 .set-ok { color: #3d8a5a; font-weight: 700; font-size: 14px; }
 .td-bk { margin-top: 6px; padding: 6px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 700; background: rgba(255,255,255,.08); }
 .td-bk.warn { background: #ffcf9a; color: #3a2418; }
+
+.intro-brand { font-size: 13px; font-weight: 800; letter-spacing: 6px; text-transform: uppercase; opacity: .7; margin-bottom: 10px; }

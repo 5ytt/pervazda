@@ -27,8 +27,8 @@ export function exportBackup(game) {
   s.lastBackup = Date.now();
   game.save();
   data['sakinsular.v2'] = localStorage.getItem('sakinsular.v2') || data['sakinsular.v2'];
-  const file = { app: 'calisma-kosesi', v: 1, date: new Date().toISOString(), data };
-  download(`calisma-kosesi-yedek-${stamp()}.json`, JSON.stringify(file), 'application/json');
+  const file = { app: 'pervazda', v: 1, date: new Date().toISOString(), data };
+  download(`pervazda-yedek-${stamp()}.json`, JSON.stringify(file), 'application/json');
 }
 
 export function readBackup(file) {
@@ -74,7 +74,7 @@ export function exportCSV(s) {
     rows.push([k, Math.round(log[k] || 0), L.filter((x) => x.d).length, L.length, m || '']);
   }
   const csv = '\ufeff' + rows.map((r) => r.join(';')).join('\r\n');
-  download(`calisma-verim-${stamp()}.csv`, csv, 'text/csv;charset=utf-8');
+  download(`pervazda-calisma-${stamp()}.csv`, csv, 'text/csv;charset=utf-8');
   return rows.length - 1;
 }
 

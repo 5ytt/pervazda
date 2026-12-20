@@ -28,4 +28,4 @@ http.createServer((req, res) => {
     });
     res.end(data);
   });
-}).listen(PORT, () => console.log(`Sakin Sular -> http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`Pervazda -> http://localhost:${PORT}`));
