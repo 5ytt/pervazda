@@ -1061,12 +1061,21 @@ body.lowpower #scene { visibility: hidden; }
 .lpw-bar i { display: block; height: 100%; background: #6e5640; }
 #lowpower.brk .lpw-bar i { background: #3f6a62; }
 .lpw-ctrl { position: absolute; bottom: calc(26px + var(--sab, 0px)); display: flex; gap: 10px; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
-#lowpower.ctrl .lpw-ctrl { opacity: 1; pointer-events: auto; }
+#lowpower.show .lpw-ctrl { opacity: 1; pointer-events: auto; }
 .lpw-ctrl button { padding: 12px 18px; border-radius: 16px; background: #17120e; color: #b89a7a; font-weight: 800; font-size: 14px; border: 1px solid #2a221b; }
 .lpw-hint { position: absolute; top: calc(14px + var(--sat, 0px)); font-size: 12px; color: #3e332a; opacity: 0; transition: opacity 0.4s; margin: 0; text-align: center; padding: 0 12px; }
-#lowpower.ctrl .lpw-hint { opacity: 1; }
+#lowpower.show .lpw-hint { opacity: 1; }
 .wh-moon { position: absolute; top: calc(14px + var(--sat, 0px)); right: 150px; padding: 8px 12px; border-radius: 14px; background: rgba(20,16,12,0.45); color: #fff; font-weight: 800; font-size: 12.5px; backdrop-filter: blur(8px); transition: opacity .5s; }
 body.whdim .wh-moon { opacity: 0; }
 .lp-watch.dark { background: #0d0b09; color: #d8b892; margin-top: 8px; }
 @media (max-height: 460px) { #lpwLeft { font-size: 34vh; } }
-.lpw-ctrl button { white-space: nowrap; }
+.lpw-ctrl { left: 50%; transform: translateX(-50%); width: max-content; max-width: 96vw; flex-wrap: wrap; justify-content: center; }
+.lpw-ctrl button { white-space: nowrap; flex: none; }
+.lpw-hint { left: 0; right: 0; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .wh-clock b { font-size: 34px; }
+  .wh-clock small { font-size: 11px; }
+  .wh-top { flex-wrap: wrap; }
+  .wh-wx { margin-right: 0 !important; margin-top: 40px; padding: 4px 10px 4px 6px; }
+  .wh-wx span { font-size: 18px; }
+}

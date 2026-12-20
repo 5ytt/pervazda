@@ -20,6 +20,7 @@ export class Power {
     $('lpwPlay').onclick = () => { this.focus.toggle(); this.snd.click(); this.render(); this.showCtrl(); };
     $('lpwSkip').onclick = () => { this.focus.skip(); this.render(); this.showCtrl(); };
     $('lpwExit').onclick = () => this.exit();
+    window.addEventListener('keydown', (e) => { if (this.on && e.key === 'Escape') this.exit(); });
     // bildirimdeki düğmeler (service worker'dan gelir)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', (e) => {
@@ -49,9 +50,9 @@ export class Power {
     this.onResume && this.onResume();
   }
   showCtrl(ms = 4000) {
-    $('lowpower').classList.add('ctrl');
+    $('lowpower').classList.add('show');
     clearTimeout(this.ctrlT);
-    this.ctrlT = setTimeout(() => $('lowpower').classList.remove('ctrl'), ms);
+    this.ctrlT = setTimeout(() => $('lowpower').classList.remove('show'), ms);
   }
   render() {
     if (!this.on) return;
