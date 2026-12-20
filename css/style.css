@@ -1045,3 +1045,28 @@ body.watch #watchHud { visibility: visible; transition: opacity .6s; }
 .dock { max-width: calc(100vw - 12px); }
 @media (max-width: 520px) { .dock { gap: 1px; padding: 5px !important; } .dk { width: 38px; } .dk-i { font-size: 19px; } .dk-badge { right: 2px; } }
 @media (max-width: 360px) { .dk { width: 34px; } .dk-i { font-size: 17px; } }
+
+/* ---------- Pil tasarrufu: karanlık saat ekranı ---------- */
+#lowpower { position: fixed; inset: 0; z-index: 90; background: #000; color: #8c7560; display: none; align-items: center; justify-content: center; flex-direction: column; cursor: pointer; user-select: none; }
+body.lowpower #lowpower { display: flex; }
+body.lowpower #hud, body.lowpower #watchHud, body.lowpower #miniTimer, body.lowpower #toasts { visibility: hidden; }
+body.lowpower #scene { visibility: hidden; }
+.lpw { display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform 2s; }
+#lpwClock { font-size: 15px; font-weight: 700; color: #5a4a3c; letter-spacing: 2px; }
+#lpwPhase { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+#lpwLeft { font-size: min(26vw, 30vh); font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; color: #a88a6c; letter-spacing: 2px; }
+#lowpower.brk #lpwLeft { color: #6f9a90; }
+#lpwTask { font-style: normal; font-size: 15px; max-width: 80vw; text-align: center; color: #6e5c4a; min-height: 18px; }
+.lpw-bar { width: min(320px, 60vw); height: 3px; background: #1c1712; border-radius: 2px; overflow: hidden; margin-top: 6px; }
+.lpw-bar i { display: block; height: 100%; background: #6e5640; }
+#lowpower.brk .lpw-bar i { background: #3f6a62; }
+.lpw-ctrl { position: absolute; bottom: calc(26px + var(--sab, 0px)); display: flex; gap: 10px; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+#lowpower.ctrl .lpw-ctrl { opacity: 1; pointer-events: auto; }
+.lpw-ctrl button { padding: 12px 18px; border-radius: 16px; background: #17120e; color: #b89a7a; font-weight: 800; font-size: 14px; border: 1px solid #2a221b; }
+.lpw-hint { position: absolute; top: calc(14px + var(--sat, 0px)); font-size: 12px; color: #3e332a; opacity: 0; transition: opacity 0.4s; margin: 0; text-align: center; padding: 0 12px; }
+#lowpower.ctrl .lpw-hint { opacity: 1; }
+.wh-moon { position: absolute; top: calc(14px + var(--sat, 0px)); right: 150px; padding: 8px 12px; border-radius: 14px; background: rgba(20,16,12,0.45); color: #fff; font-weight: 800; font-size: 12.5px; backdrop-filter: blur(8px); transition: opacity .5s; }
+body.whdim .wh-moon { opacity: 0; }
+.lp-watch.dark { background: #0d0b09; color: #d8b892; margin-top: 8px; }
+@media (max-height: 460px) { #lpwLeft { font-size: 34vh; } }
+.lpw-ctrl button { white-space: nowrap; }

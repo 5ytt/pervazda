@@ -718,6 +718,9 @@ export class UI {
       <label class="lp-auto"><input type="checkbox" id="lpAuto" ${f.auto ? 'checked' : ''}> Turlar kendiliğinden devam etsin</label>
       <p class="lp-desc">${F.tech.desc}</p>
       <button class="lp-watch" id="lpWatch">🪟 Pencereyi izle · sayaç altta devam etsin</button>
+      <button class="lp-watch dark" id="lpDark">🌙 Ekranı karart · en az pil</button>
+      <label class="lp-auto"><input type="checkbox" id="lpNotify" ${this.a.power && this.a.power.canNotify() ? 'checked' : ''}> Kalan süreyi kilit ekranında göster (bildirim)</label>
+      <label class="lp-auto"><input type="checkbox" id="lpAutoDark" ${!this.a.power || this.a.power.prefs.auto ? 'checked' : ''}> Pencereyi izlerken 3 dk dokunmazsam ekran kararsın</label>
       <p class="lp-tip">💡 ${this.lpTip}</p>
       <p class="lp-tip">🐠 Sen odaklanırken akvaryum yarı hızda kirlenir; her tur bitince balıkların sevinir.</p>
       </div></div>`;
@@ -730,6 +733,9 @@ export class UI {
     $('lpSkip').onclick = () => { F.skip(); this.updateLaptop(); };
     $('lpWatch').onclick = () => { if (!F.info().running) F.start(); this.closeLaptop(); this.a.watch(true); };
     $('lpAuto').onchange = (e) => { f.auto = e.target.checked; this.game.save(); };
+    $('lpDark').onclick = () => { if (!F.info().running) F.start(); this.closeLaptop(); this.a.power.enter(); };
+    $('lpNotify').onchange = async (e) => { const ok = await this.a.power.enableNotify(e.target.checked); e.target.checked = ok; if (ok) this.toast('Tamam! Sayaç çalışırken kilit ekranında kalan süre görünecek.', 3500); };
+    $('lpAutoDark').onchange = (e) => { this.a.power.prefs.auto = e.target.checked; this.game.save(); };
     $('lpTask').oninput = (e) => { f.task = e.target.value; };
     $('lpTask').onchange = () => this.game.save();
     this.updateLaptop();

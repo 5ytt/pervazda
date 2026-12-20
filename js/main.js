@@ -1,5 +1,6 @@
 import { ROOM, ROOMITEMS, LAYOUT } from './data.js';
 import { occasion } from './seasonal.js';
+import { Power } from './power.js';
 import { Room, roundRect, REWARDS } from './room.js';
 import { Tank } from './tank.js';
 import { Game, TEST } from './game.js';
@@ -152,8 +153,10 @@ let flash = 0;
 const WNAME = (e) => (e.storm ? 'Fırtınalı' : e.snow > 0.3 ? 'Karlı' : e.rain > 0.3 ? 'Yağmurlu' : e.cloud > 0.3 ? 'Bulutlu' : 'Açık');
 
 // ---------- Eylemler ----------
+let power = null;
 const focus = new Focus(game, (msg) => {
   snd.chime(0.9); ui.toast(msg, 4500); ui.updateLaptop();
+  if (power) power.completed(msg, focus.st.phase === 'work' ? 'break' : 'work');
   // yeni ödül açıldı mı?
   const s = S(), seen = s.rewardsSeen || (s.rewardsSeen = []), tot = (s.focus && s.focus.total) || 0;
   for (const rw of REWARDS) if (tot >= rw.min && !seen.includes(rw.id)) { seen.push(rw.id); setTimeout(() => ui.banner('Yeni ödül', rw.ico + ' ' + rw.name, rw.desc + ' Düzenle → Ödüller'), 1500); }
@@ -265,6 +268,7 @@ const actions = {
       setView('window');
       window.__pokeWatch();
       setTimeout(updateWatchHud, 0);
+      if (power) power.poke();
       game.hint('watch', 'Pencereyi izliyorsun. Sayaç altta. Bir süre dokunmazsan ekran sadeleşir; boş yere dokununca odaya dönersin.', 900);
     } else if (view === 'window') setView('room');
   },
@@ -403,9 +407,10 @@ function updateWatchHud() {
 }
 {
   const $ = (id) => document.getElementById(id);
-  const poke = () => { whIdle = performance.now(); document.body.classList.remove('whdim'); };
+  const poke = () => { whIdle = performance.now(); document.body.classList.remove('whdim'); if (power) power.poke(); };
   $('watchHud').addEventListener('pointerdown', poke);
   $('whExit').onclick = () => { snd.click(); actions.watch(false); };
+  $('whMoon').onclick = (e) => { e.stopPropagation(); snd.click(); power.enter(); };
   $('whPlay').onclick = () => { focus.toggle(); snd.click(); updateWatchHud(); };
   $('whSkip').onclick = () => { focus.skip(); snd.click(); updateWatchHud(); };
   $('whRadio').onclick = () => { actions.radio({ on: !S().radio.on }); updateWatchHud(); };
@@ -483,6 +488,7 @@ function mediaMeta() {
     navigator.mediaSession.metadata = new MediaMetadata({ title: net ? r.net.name : CHANNELS[r.ch].name, artist: net ? (r.net.tag || 'İnternet radyosu') : CHANNELS[r.ch].freq + ' · yerel', album: 'Sakin Sular · Çalışma Köşesi', artwork: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] });
     navigator.mediaSession.playbackState = r.on ? 'playing' : 'paused';
   } catch (e) {}
+  if (power) power.media();
 }
 if ('mediaSession' in navigator) {
   const set = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch (e) {} };
@@ -793,7 +799,7 @@ startBtn.onclick = () => {
 // ---------- Ekran açık kalsın (yalnızca odak/pencere izleme sırasında) ----------
 let wakeLock = null;
 async function syncWake() {
-  const want = !document.hidden && (document.body.classList.contains('watch') || focus.info().running);
+  const want = !document.hidden && (document.body.classList.contains('watch') || focus.info().running || (power && power.on));
   try {
     if (want && !wakeLock && navigator.wakeLock) {
       wakeLock = await navigator.wakeLock.request('screen');
@@ -979,7 +985,10 @@ function frameBudget(now) {
   if (document.body.classList.contains('whdim')) return 1000 / 15;
   return 1000 / 30;
 }
+let looping = true;
+function resumeLoop() { if (looping) return; looping = true; last = performance.now(); requestAnimationFrame(frame); }
 function frame(now) {
+  if (power && power.on) { looping = false; return; } // karanlık ekranda çizim tamamen durur
   const budget = frameBudget(now);
   if (budget && now - last < budget - 2) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -1082,6 +1091,9 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+power = new Power({ focus, game, ui, snd, onResume: resumeLoop });
+actions.power = power;
+window.__power = power;
 window.__game = game;
 window.__view = (v) => setView(v);
 window.__room = room;

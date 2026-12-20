@@ -1,5 +1,5 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son sürüm açılır.
-const CACHE = 'sakinsular-v3';
+const CACHE = 'sakinsular-v4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -16,4 +16,21 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request))
   );
+});
+
+// Bildirime dokununca uygulamayı öne getir; düğmeler sayacı yönetir.
+self.addEventListener('notificationclick', (e) => {
+  const act = e.action;
+  e.notification.close();
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const c = list[0];
+    if (act === 'toggle' || act === 'skip') {
+      if (c) c.postMessage({ type: act === 'toggle' ? 'focus-toggle' : 'focus-skip' });
+      else await self.clients.openWindow('./');
+      return;
+    }
+    if (c) return c.focus();
+    return self.clients.openWindow('./');
+  })());
 });

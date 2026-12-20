@@ -158,6 +158,7 @@
       <div class="wh-wx"><span id="whWxIco">☀</span><div><b id="whTemp"></b><small id="whCity"></small></div></div>
     </div>
     <button class="wh-exit" id="whExit" aria-label="Odaya dön">✕ Odaya dön</button>
+    <button class="wh-moon" id="whMoon" aria-label="Pil tasarrufu">🌙 Ekranı karart</button>
     <div class="wh-bottom">
       <div class="wh-music" id="whMusic"><button id="whRadio" aria-label="Müzik">▶</button><div><small>müzik</small><b id="whRadioName">Radyo kapalı</b></div><button id="whRadioNext" aria-label="Sonraki">⏭</button><button id="whAmb" aria-label="Ortam sesleri">🌧</button></div>
       <div class="wh-timer" id="whTimer">
@@ -170,6 +171,12 @@
       </div>
       <div class="wh-side"><small>bugün</small><b id="whToday">0 dk</b><small id="whTech">Pomodoro</small></div>
     </div>
+  </div>
+  <!-- Pil tasarrufu: karanlık saat ekranı -->
+  <div id="lowpower">
+    <div class="lpw" id="lpwWrap"><span id="lpwClock"></span><small id="lpwPhase">odak</small><b id="lpwLeft">25:00</b><em id="lpwTask"></em><div class="lpw-bar"><i id="lpwBar"></i></div></div>
+    <div class="lpw-ctrl"><button id="lpwPlay">❚❚ Duraklat</button><button id="lpwSkip">⏭ Atla</button><button id="lpwExit">☀ Odaya dön</button></div>
+    <p class="lpw-hint">Pil tasarrufu açık · oda çizilmiyor, sayaç sürüyor · dokun: kontroller</p>
   </div>
   <div id="miniTimer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="mt-bg"/><circle cx="18" cy="18" r="15" class="mt-fg" id="mtRing"/></svg><div class="mt-tx"><b id="mtTime">25:00</b><small id="mtPhase">odak</small></div><button id="mtPlay" aria-label="Duraklat">❚❚</button></div>
 
