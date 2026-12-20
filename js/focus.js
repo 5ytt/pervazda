@@ -110,7 +110,8 @@ export class Focus {
         g.s.totals.pearls += reward;
         g.tally('focusMin', t.work);
         if (f.cycles % 4 === 0) g.journal(`Çalışma masasında ${f.cycles}. odak turu tamamlandı.`);
-        msg = `Odak turu bitti, eline sağlık! +${reward} inci. Şimdi mola zamanı.`;
+        const fishN = g.focusBoost ? g.focusBoost() : 0;
+        msg = `Odak turu bitti, eline sağlık! +${reward} inci.${fishN ? ' Balıkların da sevindi, su tazelendi 🐠' : ''} Şimdi mola zamanı.`;
       } else msg = 'Odak turunu atladın. Mola zamanı.';
       f.phase = t.long && f.cycles > 0 && f.cycles % t.every === 0 ? 'long' : 'break';
     } else {

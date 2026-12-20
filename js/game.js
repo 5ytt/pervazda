@@ -597,6 +597,15 @@ export class Game {
   }
 
   // ---------- Simülasyon ----------
+  // odak turu bitince: balıklar sevinir, su biraz tazelenir
+  focusBoost() {
+    const s = this.s;
+    for (const f of this.fish) f.happy = clamp(f.happy + 0.15, 0, 1);
+    s.water.P = clamp(s.water.P - 0.05, 0, 1);
+    for (let i = 0; i < s.algae.length; i++) s.algae[i] *= 0.92;
+    return this.fish.length;
+  }
+
   update(dt, env) {
     const s = this.s, w = s.water, tank = this.tank, on = s.equip.on;
     if (TEST) s.pearls = Math.max(s.pearls, 999999);
@@ -620,6 +629,9 @@ export class Game {
 
     const load = this.bioload();
     const light = this.lightOn();
+    // sen odaklanırken akvaryum da sakinleşir: kirlenme ve yosun yarı hızda
+    const calm = env.focus && env.focus.running && env.focus.phase === 'work' ? 0.5 : 1;
+    this.calm = calm < 1;
     const daylight = (1 - env.night) * (s.room.curtainOpen ? 1 : 0.4) * (1 - (env.cloud || 0) * 0.6);
     const filter = on.filter ? EQUIP[on.filter] : null;
 
@@ -642,7 +654,7 @@ export class Game {
     }
     const dP = load * 0.00035 + s.dirt.length * 0.000006 + this.algaeAvg() * 0.00005
       - (filter ? filter.power * w.filterH * 0.001 : 0) - plantClean * 0.00006 * (light ? 1 : 0.4);
-    w.P = clamp(w.P + dP * dt, 0, 1);
+    w.P = clamp(w.P + (dP > 0 ? dP * calm : dP) * dt, 0, 1);
     if (filter) w.filterH = clamp(w.filterH - dt * 0.00018 * (0.6 + load), 0, 1);
     w.L = Math.max(0.35, w.L - dt * 0.00003);
 
@@ -657,7 +669,7 @@ export class Game {
     const surfRow = Math.floor(((tank.surfFull - tank.T.y) / tank.T.h) * ALG_H);
     for (let i = 0; i < s.algae.length; i++) {
       if (((i / ALG_W) | 0) < surfRow) continue;
-      s.algae[i] = Math.min(1, s.algae[i] + algRate * this.algNoise[i] * dt);
+      s.algae[i] = Math.min(1, s.algae[i] + algRate * calm * this.algNoise[i] * dt);
     }
 
     // kir
@@ -696,6 +708,7 @@ export class Game {
       const off = w.T < lo ? lo - w.T : w.T > hi ? w.T - hi : 0;
       f.tempFit = clamp(1 - off / 4, 0, 1);
       let tgt = 0.1 + 0.26 * (1 - f.hunger) + 0.2 * (1 - w.P) + 0.16 * f.tempFit + 0.14 * Ofit + 0.08 * decorScore + 0.06 * (1 - alg) - crowd * 0.3 - (1 - levelFit) * 0.3;
+      if (calm < 1) tgt += 0.06;
       if (f.hunger > 0.85) tgt -= 0.1;
       if (f.sick > 0) tgt -= f.sick * 0.45;
       if (s.medT > 0 && (f.sp.kind === 'shrimp' || f.sp.kind === 'snail')) tgt -= 0.2;

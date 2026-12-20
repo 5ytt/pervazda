@@ -719,6 +719,7 @@ export class UI {
       <p class="lp-desc">${F.tech.desc}</p>
       <button class="lp-watch" id="lpWatch">🪟 Pencereyi izle · sayaç altta devam etsin</button>
       <p class="lp-tip">💡 ${this.lpTip}</p>
+      <p class="lp-tip">🐠 Sen odaklanırken akvaryum yarı hızda kirlenir; her tur bitince balıkların sevinir.</p>
       </div></div>`;
     $('lpScreen').querySelectorAll('[data-tech]').forEach((b) => (b.onclick = () => {
       if (f.running && !confirm('Süren tur sıfırlansın mı?')) return;
