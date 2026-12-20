@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a1f1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Sakin Sular</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="intro">
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div class="top">
+      <div class="pill" id="pearlPill"><span class="pearl-dot"></span><span id="pearlCount">0</span></div>
+      <button class="pill wx" id="wxPill" aria-label="Hava ve şehir"><span id="wxIco">☀</span><b id="wxTemp">--°</b><span class="wx-c" id="wxCity">Dağ Evi</span><span class="wx-t" id="wxTime">--:--</span></button>
+      <button class="chip tank-only" id="stageChip" aria-label="Hedefler">
+        <span class="chip-step" id="stageStep">1/5</span>
+        <span class="chip-name" id="stageName">Fanus</span>
+        <span class="chip-bar"><i id="stageBar"></i></span>
+      </button>
+      <button class="icon-btn" id="btnZen" aria-label="İzleme modu"></button>
+    </div>
+
+    <button class="meters tank-only" id="meters" aria-label="Su testi">
+      <span class="meter" id="mClean"><span class="mi">💧</span><b>-</b><em><i></i></em></span>
+      <span class="meter" id="mTemp"><span class="mi">🌡</span><b>-</b><em><i></i></em></span>
+      <span class="meter" id="mO2"><span class="mi">O₂</span><b>-</b><em><i></i></em></span>
+      <span class="meter" id="mHappy"><span class="mi">♥</span><b>-</b><em><i></i></em></span>
+    </button>
+
+    <div class="dock room-only" id="dock">
+      <button class="dk" id="dkFocus"><span class="dk-i">⏱</span><span>Odak</span></button>
+      <button class="dk" id="dkCal"><span class="dk-i">📅</span><span>Takvim</span></button>
+      <button class="dk" id="dkRadio"><span class="dk-i">📻</span><span>Radyo</span></button>
+      <button class="dk" id="dkNote"><span class="dk-i">📝</span><span>Not</span></button>
+      <button class="dk" id="dkBoard"><span class="dk-i">🖍</span><span>Tahta</span></button>
+      <button class="dk" id="dkEdit"><span class="dk-i">🛋</span><span>Düzenle</span></button>
+      <button class="dk" id="dkGames"><span class="dk-i">🎲</span><span>Oyun</span></button>
+      <button class="dk" id="dkTank"><span class="dk-i">🐠</span><span>Akvaryum</span></button>
+    </div>
+    <div class="bottom tank-only">
+      <button class="act" id="btnShop"><span class="ico" data-ico="shop"></span><span>Mağaza</span></button>
+      <button class="act" id="btnGoals"><span class="ico" data-ico="goals"></span><span>Hedefler</span><em class="badge" id="goalBadge"></em></button>
+      <button class="act" id="btnCare"><span class="ico" data-ico="care"></span><span>Bakım</span></button>
+      <button class="act" id="btnView"><span class="ico"></span><span class="lbl">Akvaryum</span></button>
+    </div>
+  </div>
+
+  <!-- Bakım araçları -->
+  <div id="tools">
+    <div class="tool-hint" id="toolHint"></div>
+    <div class="tool-row">
+      <div class="level"><div class="lvl-bar"><i id="lvlFill"></i></div><div><b id="lvlText"></b><small id="lvlSub"></small></div></div>
+    </div>
+    <div class="tool-row">
+      <button data-tool="feed"><span class="ico"></span><span class="lbl">Yem</span></button>
+      <button data-tool="drain"><span class="ico"></span><span class="lbl">Sifon</span></button>
+      <button data-tool="refill"><span class="ico"></span><span class="lbl">Kova</span></button>
+      <button data-tool="wipe"><span class="ico"></span><span class="lbl">Sünger</span></button>
+      <button data-tool="filter"><span class="ico"></span><span class="lbl">Filtre</span></button>
+      <button data-tool="med"><span class="ico"></span><span class="lbl">İlaç</span></button>
+      <button id="toolDone" class="done"><span class="ico" data-ico="done"></span><span class="lbl">Bitti</span></button>
+    </div>
+  </div>
+
+  <div id="sheetWrap">
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet" id="sheet">
+      <div class="grab" data-close></div>
+      <button class="sheet-x" data-close aria-label="Kapat">✕</button>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Kitaplık yakın görünüm -->
+  <div id="shelfBar"><div><b id="zbTitle">Kitaplık</b><small id="zbSub">Okumak istediğin kitaba dokun</small></div><button id="shelfBack">Odaya dön</button></div>
+
+  <!-- Laptop: Odak uygulaması -->
+  <div id="laptop" class="ov">
+    <button class="ov-close" id="lpClose" aria-label="Kapat">✕</button>
+    <div class="lp">
+      <div class="lp-screen" id="lpScreen"></div>
+      <div class="lp-base"></div>
+    </div>
+  </div>
+
+  <!-- Takvim ve notlar -->
+  <div id="calendar" class="ov">
+    <button class="ov-close" id="calClose" aria-label="Kapat">✕</button>
+    <div class="cal" id="calBody"></div>
+  </div>
+
+  <!-- Post-it düzenleyici -->
+  <div id="noteEd" class="ov">
+    <div class="ne">
+      <div class="ne-paper" id="nePaper"><textarea id="neText" maxlength="90" placeholder="Bir şey yaz… (sonra tutup istediğin yere sürükle)"></textarea></div>
+      <div class="ne-cols" id="neCols"></div>
+      <div class="ne-btns"><button id="neDel">🗑 Sil</button><button class="main" id="neOk">Yapıştır ✓</button></div>
+    </div>
+  </div>
+
+  <!-- Beyaz tahta -->
+  <div id="board" class="ov">
+    <div class="bd">
+      <div class="bd-surf" id="bdSurf"><canvas id="bdCanvas" width="368" height="800"></canvas><i id="bdRing"></i></div>
+      <div class="bd-tools">
+        <div class="bd-cols" id="bdCols"></div>
+        <div class="bd-sizes" id="bdSizes"></div>
+        <div class="bd-mode"><button id="bdPen" class="bd-b">🖊 Kalem</button><button id="bdErase" class="bd-b">🧽 Silgi</button></div>
+        <button id="bdUndo" class="bd-b">↶ Geri al</button>
+        <button id="bdClear" class="bd-b">Temizle</button>
+        <button id="bdDone" class="bd-b main">Bitti ✓</button>
+      </div>
+    </div>
+  </div>
+  <!-- Oyun kutusu -->
+  <div id="games" class="ov">
+    <button class="ov-close" id="gmClose" aria-label="Kapat">✕</button>
+    <div class="gm" id="gmBody"></div>
+  </div>
+  <input type="file" id="photoIn" accept="image/*" hidden>
+
+  <!-- Kitap okuyucu -->
+  <div id="reader">
+    <button id="readerClose" aria-label="Kitabı kapat">✕ <span>Kapat</span></button>
+    <div class="rd-book" id="readerBook">
+      <div class="rd-back"></div>
+      <div class="rd-edges"></div>
+      <div class="rd-left" id="readerLeft"><div class="reader-page"></div><span class="rd-folio"></span></div>
+      <div class="rd-paper"><div class="reader-page" id="readerPage"></div><span class="rd-folio" id="readerFolio"></span></div>
+      <div class="rd-flip" id="readerFlip"><div class="rd-face f"></div><div class="rd-face b"></div></div>
+      <div class="rd-cover" id="readerCover">
+        <div class="rd-cover-front"><span class="rd-orn">❦</span><b id="readerCoverTitle"></b><span class="rd-orn">✦ ✦ ✦</span></div>
+        <div class="rd-cover-back"></div>
+      </div>
+    </div>
+    <div class="reader-nav"><button id="readerPrev" aria-label="Önceki sayfa">‹</button><div class="rd-mid"><span id="readerTitle"></span><span id="readerNum"></span></div><button id="readerNext" aria-label="Sonraki sayfa">›</button></div>
+  </div>
+
+  <!-- Mini odak sayacı: laptop kapalıyken altta akar -->
+  <div id="watchHud" aria-hidden="true">
+    <div class="wh-top">
+      <div class="wh-clock"><b id="whTime">--:--</b><small id="whDate"></small></div>
+      <div class="wh-wx"><span id="whWxIco">☀</span><div><b id="whTemp"></b><small id="whCity"></small></div></div>
+    </div>
+    <button class="wh-exit" id="whExit" aria-label="Odaya dön">✕ Odaya dön</button>
+    <div class="wh-bottom">
+      <div class="wh-music" id="whMusic"><button id="whRadio" aria-label="Müzik">▶</button><div><small>müzik</small><b id="whRadioName">Radyo kapalı</b></div><button id="whRadioNext" aria-label="Sonraki">⏭</button></div>
+      <div class="wh-timer" id="whTimer">
+        <div class="wh-bar"><i id="whBar"></i></div>
+        <div class="wh-row">
+          <div class="wh-left"><small id="whPhase">odak</small><b id="whLeft">25:00</b><em id="whTask"></em></div>
+          <div class="wh-btns"><button id="whPlay" class="main" aria-label="Başlat">▶</button><button id="whSkip" aria-label="Atla">⏭</button></div>
+        </div>
+        <div class="wh-dots" id="whDots"></div>
+      </div>
+      <div class="wh-side"><small>bugün</small><b id="whToday">0 dk</b><small id="whTech">Pomodoro</small></div>
+    </div>
+  </div>
+  <div id="miniTimer"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="mt-bg"/><circle cx="18" cy="18" r="15" class="mt-fg" id="mtRing"/></svg><div class="mt-tx"><b id="mtTime">25:00</b><small id="mtPhase">odak</small></div><button id="mtPlay" aria-label="Duraklat">❚❚</button></div>
+
+  <div id="rotateHint"><span class="ph"></span><span>Telefonu yan çevir, oda tam görünsün</span><button id="rotX">Tamam</button></div>
+  <div id="fishCard"></div>
+  <div id="toasts"></div>
+  <div id="banner"><small id="bannerStep"></small><h2 id="bannerTitle"></h2><p id="bannerText"></p></div>
+  <button id="zenExit" aria-label="İzleme modundan çık"></button>
+
+  <div id="intro">
+    <div class="intro-inner">
+      <div class="intro-ico" id="introIco">☀</div>
+      <h1 id="introHi">Merhaba</h1>
+      <p id="introSub"></p>
+      <button id="btnStart">Köşeme geç</button>
+      <small id="introTip">Ekrana dokun, köşen seni bekliyor.</small>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

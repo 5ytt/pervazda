@@ -1,0 +1,4 @@
+ders-sunumu/
+.claude/
+node_modules/
+*.log

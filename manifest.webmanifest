@@ -1,0 +1,18 @@
+{
+  "name": "Sakin Sular",
+  "short_name": "Sakin Sular",
+  "description": "Pencere kenarında sıcacık bir çalışma köşesi: odak sayacı, takvim, notlar, radyo ve küçük bir akvaryum.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#2a1f1a",
+  "theme_color": "#2a1f1a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

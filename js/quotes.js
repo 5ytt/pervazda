@@ -1,0 +1,53 @@
+// Laptop ekranında her gün değişen küçük motivasyon notları (oyun için yazıldı).
+export const QUOTES = [
+  'Bugün küçük bir adım at. Yeter.',
+  'Mükemmel değil, sadece başla.',
+  'Bir bardak çay, bir derin nefes, bir sayfa daha.',
+  'Yavaş gitmek de gitmektir.',
+  'Bugün kendine nazik ol.',
+  'Odaklandığın şey büyür.',
+  'Zor kısım başlamaktı. Başladın bile!',
+  'Bir iş, bir zaman. Gerisi bekleyebilir.',
+  'Mola vermek de çalışmanın parçası.',
+  'Dün yapamadığın, bugün yapacağın.',
+  'Kendini başkasıyla değil, dünkü hâlinle kıyasla.',
+  'Biraz ilerleme, hiç ilerlememekten iyidir.',
+  'Telefon bekleyebilir, hayallerin bekleyemez.',
+  'Bugün güzel bir gün olacak, hissediyorum.',
+  'Sen yaparsın. Hep yaptın.',
+  'Küçük alışkanlıklar, büyük değişimler.',
+  'Pencereden bak, nefes al, devam et.',
+  'Bugünün tek görevi: elinden gelenin en iyisi.',
+  'Odak bir kas gibidir; her gün biraz güçlenir.',
+  'İşini sev, ya da en azından ona bir çay ısmarla.',
+  'Bitti demek için önce başla demek lazım.',
+  'Acele etme ama durma.',
+  'Bugün de buradasın. Bu bile güzel.',
+  'Bir sayfa okumak, hiç okumamaktan iyidir.',
+  'Zihnini boşalt, kalemi al.',
+  'Hedefin uzaksa adımlarını kısalt.',
+  'Kendine bir çay koy, hak ettin.',
+  'Dağın tepesi de tek adımla başlar.',
+  'Bugün bir şeyi bitir, yarın sana teşekkür eder.',
+  'Sessizlik de bir müziktir.',
+  'Sabır, en güzel çalışma arkadaşıdır.',
+  'Dikkatin dağıldıysa sorun değil, geri dön yeter.',
+  'Bugün dünden biraz daha iyi.',
+  'Zor günler de geçer, iyi günler de gelir.',
+  'Merak et, sor, öğren.',
+  'Her uzman bir zamanlar acemiydi.',
+  'Tek bir sekme, tek bir iş.',
+  'Bitmiş iş, mükemmel plandan iyidir.',
+  'Biraz su iç, omuzlarını gevşet.',
+  'Rüzgâr esse de kalemin yazsın.',
+  'Çalışkan bir gün, huzurlu bir akşam getirir.',
+  'Bugün hangi küçük şeyi bitireceksin?',
+  'Kendine inan, bir de not al.',
+  'İyi ki bu köşe var, iyi ki sen varsın.',
+];
+
+export function quoteOfDay(d = new Date()) {
+  const start = new Date(d.getFullYear(), 0, 0);
+  const day = Math.floor((d - start) / 86400000);
+  return QUOTES[(day * 7 + d.getFullYear()) % QUOTES.length];
+}
