@@ -95,6 +95,7 @@ export class Game {
   save() {
     this.s.fish = this.fish.map((f) => f.serialize());
     this.s.lastSeen = Date.now();
+    if (this.noSave) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.s)); } catch (e) {}
   }
 

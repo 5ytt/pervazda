@@ -11,6 +11,7 @@ import { POSTIT_COLORS, DESK_STYLES, CHAIR_STYLES, WALL_COLORS, WALL_PATTERNS, F
 import { fmt, clamp } from './util.js';
 import { TEST } from './game.js';
 import { TECHS, TIPS, fmt as ffmt } from './focus.js';
+import * as SET from './settings.js';
 
 const ICONS = {
   shop: '<svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 10.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8z"/><path d="M8.5 9V7a3.5 3.5 0 0 1 7 0v2"/></svg>',
@@ -824,6 +825,7 @@ export class UI {
       <div class="td-week"><div class="td-wt"><b>Bu hafta ${wsum} dk</b><small>${cmp}</small></div>
         <div class="td-bars">${week.map((w) => `<div class="td-bar ${w.i === 0 ? 'now' : ''}"><em>${w.m ? w.m : ''}</em><i style="height:${Math.max(3, (w.m / wmax) * 100)}%"></i><span>${wd[w.d.getDay()]}</span></div>`).join('')}</div></div>
       <div class="td-stats"><span>🏆 En uzun seri: <b>${Math.max(st, s.bestStreak || 0)} gün</b></span><span>⏳ Toplam: <b>${Math.round(((s.focus && s.focus.total) || 0) / 60 * 10) / 10} saat</b></span>
+        <button class="td-bk ${this.needBackup() ? 'warn' : ''}" id="tdBackup">💾 ${s.lastBackup ? 'Son yedek: ' + new Date(s.lastBackup).toLocaleDateString('tr-TR') : 'Henüz yedek yok · yedek al'}</button>
         <label class="td-bday">🎂 Doğum günün <input type="date" id="tdBday" value="${s.bday ? '2000-' + s.bday.split('-').map((v) => v.padStart(2, '0')).join('-') : ''}"></label></div>
       </div></div>`;
     const B = $('tdBody');
@@ -857,6 +859,7 @@ export class UI {
       if (moods[key] === b.dataset.mood) delete moods[key]; else moods[key] = b.dataset.mood;
       g.sfx.plop(); g.save(); this.renderToday();
     }));
+    $('tdBackup').onclick = () => { this.closeToday(); this.editTab = 'set'; this.openSheet('edit'); };
     $('tdBday').onchange = (e) => {
       const v = e.target.value;
       if (!v) delete s.bday; else { const [, mm, dd] = v.split('-'); s.bday = `${+mm}-${+dd}`; this.toast('Not aldım. O gün köşen süslenecek 🎈', 2400); }
@@ -1084,6 +1087,58 @@ export class UI {
 
   // ---------- Düzenle: masa, oda, pencere ----------
   unlocked(id) { const rw = REWARDS.find((x) => x.id === id); return TEST || !rw || ((this.game.s.focus && this.game.s.focus.total) || 0) >= rw.min; }
+  needBackup() {
+    const s = this.game.s, days = Object.keys(s.focusLog || {}).length + Object.keys(s.today3 || {}).length;
+    return days >= 4 && (!s.lastBackup || Date.now() - s.lastBackup > 14 * 864e5);
+  }
+  settingsHtml() {
+    const s = this.game.s, P = this.a.power, ins = SET.installState(), ms = SET.monthSummary(s);
+    const notifOn = P && P.canNotify();
+    let inst;
+    if (ins.standalone) inst = '<p class="set-ok">✓ Uygulama olarak kurulu. Ana ekrandan tam ekran açılıyor.</p>';
+    else if (ins.canPrompt) inst = '<p class="sub">Ana ekrana ekle: tam ekran açılır, internetsiz de çalışır, bildirimler daha düzgün gelir.</p><button class="big-btn" id="setInstall">📲 Ana ekrana kur</button>';
+    else if (ins.ios) inst = `<p class="sub">iPhone/iPad'de bildirimler ve tam ekran için kurman gerekiyor:</p>
+      <ol class="set-steps"><li><b>Safari</b> ile aç (başka tarayıcıda olmaz)</li><li>Alttaki <b>Paylaş</b> düğmesine dokun <span class="ios-share">⬆</span></li><li><b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b></li><li>Ana ekrandaki simgeden aç, buradan bildirimi aç</li></ol>`;
+    else if (ins.android) inst = '<ol class="set-steps"><li>Tarayıcı menüsünü aç (sağ üstte <b>⋮</b>)</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b> seçeneğine dokun</li></ol>';
+    else inst = '<p class="sub">Adres çubuğunun sağındaki <b>yükle</b> simgesine (⊕) tıkla ya da tarayıcı menüsünden <b>Uygulamayı yükle</b> seçeneğini seç.</p>';
+    return `<h4>📲 Uygulama olarak kur</h4>${inst}
+      <h4>🔔 Kilit ekranı ve pil</h4>
+      <label class="set-row"><input type="checkbox" id="setNotify" ${notifOn ? 'checked' : ''}><span><b>Kalan süreyi kilit ekranında göster</b><small>Sayaç çalışırken bildirim dakikada bir güncellenir: "18 dk kaldı · 14:25'te bitiyor". Tur bitince titreşimle haber verir.</small></span></label>
+      <label class="set-row"><input type="checkbox" id="setAutoDark" ${!P || P.prefs.auto ? 'checked' : ''}><span><b>İzlerken ekranı kendiliğinden karart</b><small>Pencereyi izlerken 3 dk dokunmazsan siyah saat ekranına geçer; oda çizilmez, pil çok az gider.</small></span></label>
+      <p class="sub">💡 Telefonu kilitleyip çalışırken radyo ya da ortam sesi açıksa tur sonu tam zamanında haber verilir. Ses kapalıysa telefon uygulamayı uyutabilir; bildirim birkaç dakika gecikebilir ama döndüğünde süre hep doğrudur.</p>
+      <h4>💾 Yedek</h4>
+      <p class="sub">Tüm verin (seri, notlar, işler, oda, tahta, fotoğraf) yalnızca bu cihazda duruyor. Ara sıra yedek al; telefon değiştirirken de bununla taşırsın.${s.lastBackup ? ' Son yedek: <b>' + new Date(s.lastBackup).toLocaleDateString('tr-TR') + '</b>' : ''}</p>
+      <div class="row2"><button class="big-btn sm" id="setBackup">💾 Yedeği indir</button><button class="big-btn sm ghost" id="setRestore">📂 Yedekten geri yükle</button></div>
+      <input type="file" id="setFile" accept=".json,application/json" hidden>
+      <h4>📊 Çalışma verim</h4>
+      <p class="sub">Bu ay <b>${Math.floor(ms.min / 60)} sa ${Math.round(ms.min % 60)} dk</b> odaklandın, <b>${ms.days} gün</b> çalıştın. Günlük dakikaları, biten işleri ve ruh hâlini tablo olarak indirebilirsin (Excel / Sheets açar).</p>
+      <button class="big-btn sm" id="setCsv">📊 Tabloyu indir (CSV)</button>
+      <h4>❓ Yardım</h4>
+      <button class="big-btn sm ghost" id="setTour">👋 Kullanım turunu yeniden göster</button>`;
+  }
+  bindSettings() {
+    const $ = (id) => document.getElementById(id), g = this.game, P = this.a.power;
+    if ($('setInstall')) $('setInstall').onclick = async () => { const ok = await SET.promptInstall(); if (ok) this.toast('Kuruldu! Ana ekrandaki simgeden açabilirsin.', 3500); this.renderEdit(); };
+    $('setNotify').onchange = async (e) => { const ok = await P.enableNotify(e.target.checked); e.target.checked = ok; if (ok) this.toast('Tamam! Sayaç çalışırken kilit ekranında kalan süre görünecek.', 3500); };
+    $('setAutoDark').onchange = (e) => { P.prefs.auto = e.target.checked; g.save(); };
+    $('setBackup').onclick = () => { SET.exportBackup(g); this.toast('Yedek indirildi 💾 Güvenli bir yere (Drive, e-posta) koy.', 3500); this.renderEdit(); };
+    $('setRestore').onclick = () => $('setFile').click();
+    $('setFile').onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      try {
+        const b = await SET.readBackup(f);
+        const when = b.date ? new Date(b.date).toLocaleString('tr-TR') : 'bilinmeyen tarih';
+        if (!confirm(`${when} tarihli yedek yüklensin mi? Bu cihazdaki şu anki verinin yerine geçecek.`)) return;
+        g.noSave = true;
+        SET.applyBackup(b);
+        this.toast('Yedek yüklendi, yeniden açılıyor…', 2000);
+        setTimeout(() => location.reload(), 900);
+      } catch (err) { this.toast('Bu dosya bir yedek değil ya da bozuk.', 3500); }
+    };
+    $('setCsv').onclick = () => { const n = SET.exportCSV(g.s); this.toast(n ? `${n} günlük veri indirildi 📊` : 'Henüz kayıtlı çalışma günü yok.', 3000); };
+    $('setTour').onclick = () => { this.closeSheet(); setTimeout(() => this.a.tour && this.a.tour.start(), 350); };
+  }
   renderEdit() {
     const s = this.game.s, it = s.deskItems || {}, tab = this.editTab || 'desk';
     const ITEMS = [['lamp', '💡', 'Masa lambası'], ['mug', '🍵', 'Çay / kahve'], ['dclock', '⏰', 'Dijital saat'], ['calendar', '📅', 'Masa takvimi'], ['frame', '🖼', 'Fotoğraf çerçevesi'], ['pencup', '✏️', 'Kalemlik'], ['plantd', '🪴', 'Sukulent'], ['headphones', '🎧', 'Kulaklık'], ['books', '📚', 'Kitap yığını'], ['board', '🖍', 'Beyaz tahta']];
@@ -1125,12 +1180,15 @@ export class UI {
         ${this.unlocked('collar') ? `<h4>Tasma</h4><div class="swatches">${COLLARS.map((c, i) => `<button data-collar="${i}" class="${D.collar === i ? 'on' : ''}" style="background:${c}"></button>`).join('')}<button data-collar="-1" class="${D.collar == null ? 'on' : ''}"><span>Yok</span></button></div>` : ''}
         ${this.unlocked('moon') ? `<div class="toggles"><button class="tg ${D.moon ? 'on' : ''}" data-moon="1"><span>🌕</span>Ay lambası</button></div>` : ''}
         ${this.unlocked('stars') || this.unlocked('terrazzo') ? '<p class="sub">Yıldızlı duvar ve terrazzo zemin: Düzenle → Oda sekmesinde.</p>' : ''}`;
+    } else if (tab === 'set') {
+      body = this.settingsHtml();
     } else {
       body = `<p class="sub">Pencere manzaran ve şehir.</p><button class="big-btn" id="goCity">🏙 Şehir ve manzara seç</button>`;
     }
     $('sheetBody').innerHTML = `<h3>Düzenle</h3>
-      <div class="tabs">${[['desk', 'Masa'], ['room', 'Oda'], ['rew', '🏆 Ödüller'], ['win', 'Pencere']].map(([k, n]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
+      <div class="tabs">${[['desk', 'Masa'], ['room', 'Oda'], ['rew', '🏆 Ödüller'], ['win', 'Pencere'], ['set', '⚙ Ayarlar']].map(([k, n]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
     $('sheetBody').querySelectorAll('[data-et]').forEach((b) => (b.onclick = () => { this.editTab = b.dataset.et; this.renderEdit(); }));
+    if (tab === 'set') { this.bindSettings(); return; }
     $('sheetBody').querySelectorAll('[data-it]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.it;
       const on = it[k] !== false && (it[k] || k === 'board');

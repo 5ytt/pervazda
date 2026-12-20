@@ -1,6 +1,8 @@
 import { ROOM, ROOMITEMS, LAYOUT } from './data.js';
 import { occasion } from './seasonal.js';
 import { Power } from './power.js';
+import { Tour } from './tour.js';
+import { persist } from './settings.js';
 import { Room, roundRect, REWARDS } from './room.js';
 import { Tank } from './tank.js';
 import { Game, TEST } from './game.js';
@@ -784,6 +786,13 @@ startBtn.onclick = () => {
     const oc = occasion(new Date(timeInfo().d), S());
     if (oc && oc.msg && S().occSeen !== game.today() + oc.key) { S().occSeen = game.today() + oc.key; setTimeout(() => ui.toast(oc.msg, 5000), 1800); }
   }
+  persist();
+  // ilk açılışta kısa kullanım turu (bitince "Bugün" paneli açılır)
+  if (!S().tourDone) {
+    S().todaySeen = game.today();
+    setTimeout(() => actions.tour.start(), 700);
+    return;
+  }
   // günün ilk açılışında (ve liste boşsa) "Bugün" panelini nazikçe aç
   if (returning && S().todaySeen !== game.today()) {
     S().todaySeen = game.today();
@@ -1093,6 +1102,10 @@ requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 power = new Power({ focus, game, ui, snd, onResume: resumeLoop });
 actions.power = power;
+actions.tour = new Tour((finished) => {
+  S().tourDone = 1; game.save();
+  if (finished) setTimeout(() => ui.openToday(), 250);
+});
 window.__power = power;
 window.__game = game;
 window.__view = (v) => setView(v);

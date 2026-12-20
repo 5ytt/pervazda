@@ -12,6 +12,9 @@ export class Power {
     this.ctrlT = 0;
     this.lastNote = 0;
     setInterval(() => this.tick(), 1000);
+    // ekran kilitlenince bildirimi hemen tazele; geri dönünce sayacı hemen yakala
+    document.addEventListener('visibilitychange', () => { this.sig = ''; this.tick(); });
+    window.addEventListener('focus', () => this.tick());
     // karanlık ekran düğmeleri
     $('lowpower').addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
