@@ -73,9 +73,6 @@ export async function search({ name, tag, cc, limit = 40 }) {
 export async function byCountry(cc, limit = 80) {
   return cleanList(await api(`/json/stations/search?countrycode=${cc}&limit=${limit}&order=clickcount&reverse=true&${Q}`));
 }
-export async function popular(limit = 60) {
-  return cleanList(await api(`/json/stations/topvote/${limit}?${Q}`));
-}
 export async function countries() {
   const j = await api('/json/countries?order=stationcount&reverse=true&hidebroken=true');
   return j.filter((c) => c.stationcount >= 15 && c.iso_3166_1).map((c) => ({ cc: c.iso_3166_1.toUpperCase(), name: c.name, n: c.stationcount }));

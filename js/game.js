@@ -234,11 +234,6 @@ export class Game {
     return null;
   }
 
-  removeDecor(type) {
-    const i = this.s.decor.findIndex((d) => d.type === type);
-    if (i >= 0) this.s.decor.splice(i, 1);
-  }
-
   buyStyle(id) {
     const st = STYLES[id];
     if (!TEST && st.stage > this.s.stage) return `${TANKS[st.stage].name} ile açılır.`;

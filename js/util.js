@@ -4,7 +4,6 @@ export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const smooth = (t) => t * t * (3 - 2 * t);
 export const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-export const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 
 export function seeded(seed) {
   let s = seed >>> 0;

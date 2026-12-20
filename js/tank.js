@@ -105,11 +105,6 @@ export class Tank {
     return [T.x + ((i + 0.5) / ALG_W) * T.w, T.y + ((j + 0.5) / ALG_H) * T.h];
   }
 
-  palette(i, s) {
-    const d = this.def;
-    return d.water[i];
-  }
-
   brightness(env) {
     const s = env.s;
     if (s.equip.on.light && s.tankLight) return 1;
@@ -633,99 +628,6 @@ export class Tank {
     ctx.beginPath();
     ctx.ellipse(cx, top + 1, T.w * 0.3, 7, 0, 0, TAU);
     ctx.fill();
-  }
-
-  // Keman yapraklı incir, örgü sepet saksıda
-  drawFig(ctx, env, x) {
-    const t = env.t, base = F;
-    ctx.fillStyle = 'rgba(0,0,0,0.14)';
-    ctx.beginPath();
-    ctx.ellipse(x, base, 70, 12, 0, 0, TAU);
-    ctx.fill();
-    // gövde
-    ctx.strokeStyle = '#7a5a3c';
-    ctx.lineWidth = 7;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x, base - 90);
-    ctx.bezierCurveTo(x + 6, base - 180, x - 10, base - 250, x + 4, base - 360);
-    ctx.stroke();
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x - 2, base - 210);
-    ctx.quadraticCurveTo(x - 30, base - 250, x - 46, base - 300);
-    ctx.moveTo(x + 2, base - 250);
-    ctx.quadraticCurveTo(x + 30, base - 280, x + 44, base - 330);
-    ctx.stroke();
-    // yapraklar
-    const leaves = [
-      [4, -368, 0, 1.15], [-22, -350, -0.7, 1], [26, -345, 0.7, 1], [-48, -306, -1.1, 0.95], [46, -330, 1.0, 0.95],
-      [-14, -300, -0.4, 1], [16, -285, 0.5, 1.05], [-40, -260, -1.3, 0.9], [36, -240, 1.25, 0.9], [-10, -230, -0.2, 0.95],
-      [14, -195, 0.9, 0.85], [-22, -180, -1.0, 0.85], [8, -150, 0.3, 0.8],
-    ];
-    leaves.forEach(([lx, ly, a, sc], i) => {
-      const sway = Math.sin(t * 0.8 + i * 0.9) * 0.05;
-      ctx.save();
-      ctx.translate(x + lx, base + ly);
-      ctx.rotate(a + sway);
-      ctx.scale(sc * 1.35, sc * 1.35);
-      const shade = i % 3 === 0 ? '#3f6e3a' : i % 3 === 1 ? '#4f8546' : '#5e9652';
-      ctx.fillStyle = shade;
-      ctx.beginPath();
-      ctx.moveTo(0, 6);
-      ctx.bezierCurveTo(-20, -2, -22, -30, -10, -40);
-      ctx.bezierCurveTo(-4, -46, 4, -46, 10, -40);
-      ctx.bezierCurveTo(22, -30, 20, -2, 0, 6);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(210,235,190,0.35)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 4);
-      ctx.lineTo(0, -40);
-      for (let k = 0; k < 4; k++) {
-        ctx.moveTo(0, -6 - k * 8);
-        ctx.lineTo(-9 + k, -12 - k * 8);
-        ctx.moveTo(0, -6 - k * 8);
-        ctx.lineTo(9 - k, -12 - k * 8);
-      }
-      ctx.stroke();
-      ctx.restore();
-    });
-    // örgü sepet saksı
-    const pw = 92, ph = 92, px = x - pw / 2, py = base - ph;
-    const pg = ctx.createLinearGradient(px, 0, px + pw, 0);
-    pg.addColorStop(0, '#b89062');
-    pg.addColorStop(0.5, '#d4b183');
-    pg.addColorStop(1, '#a37c50');
-    ctx.fillStyle = pg;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(px + pw, py);
-    ctx.lineTo(px + pw - 8, base);
-    ctx.lineTo(px + 8, base);
-    ctx.closePath();
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(90,60,30,0.3)';
-    ctx.lineWidth = 1.5;
-    for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 9; c++) {
-        const cx = px + 4 + c * 11 + (r % 2 ? 5 : 0), cy = py + 6 + r * 11;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 5, 3, r % 2 ? 0.5 : -0.5, 0, TAU);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-    ctx.fillStyle = '#8f6a42';
-    roundRect(ctx, px - 4, py - 6, pw + 8, 10, 4);
-    ctx.fill();
-    ctx.fillStyle = '#4a3a2a';
-    ctx.beginPath();
-    ctx.ellipse(x, py - 3, pw / 2 - 2, 5, 0, 0, TAU);
-    ctx.fill();
-    ctx.lineCap = 'butt';
   }
 
   drawExternal(ctx, env) {
