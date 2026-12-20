@@ -1041,3 +1041,7 @@ body.watch #watchHud { visibility: visible; transition: opacity .6s; }
 .rw small { display: block; font-size: 12px; opacity: 0.8; }
 .rw em { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); margin: 6px 0 3px; overflow: hidden; }
 .rw em i { display: block; height: 100%; background: #ffcf9a; }
+/* 9 düğmeli dock dar ekranlara sığsın */
+.dock { max-width: calc(100vw - 12px); }
+@media (max-width: 520px) { .dock { gap: 1px; padding: 5px !important; } .dk { width: 38px; } .dk-i { font-size: 19px; } .dk-badge { right: 2px; } }
+@media (max-width: 360px) { .dk { width: 34px; } .dk-i { font-size: 17px; } }

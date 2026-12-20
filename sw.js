@@ -1,5 +1,5 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son sürüm açılır.
-const CACHE = 'sakinsular-v2';
+const CACHE = 'sakinsular-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
