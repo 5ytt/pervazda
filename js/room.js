@@ -1,6 +1,7 @@
 // Oda: duvar, pencere, kitaplık, radyo, saat ve yerleştirilebilir eşyalar.
 import { ROOM, ROOMITEMS, LAYOUT } from './data.js';
 import { BOOKS } from './books.js';
+import { drawWindowSeason, drawSeasonDecor } from './seasonal.js';
 import { quoteOfDay } from './quotes.js';
 import { drawRecipe } from './scenes.js';
 import { TAU, lerp, clamp, rand, seeded, mix, css } from './util.js';
@@ -150,6 +151,7 @@ export class Room {
     if (this.has(s, 'fairy')) this.drawFairy(ctx, env, false);
     if (this.has(s, 'painting')) this.drawPainting(ctx, env);
     this.drawWindow(ctx, env);
+    drawSeasonDecor(ctx, env);
     if (this.has(s, 'candles')) this.drawCandles(ctx, env, false);
     this.drawClock(ctx, env);
     this.drawShelf(ctx, env);
@@ -796,6 +798,7 @@ export class Room {
     this.drawScenery(ctx, env, x, y, w, h, bot);
     if (env.rain > 0.02) this.drawRain(ctx, env, x, y, w, h);
     if (env.snow > 0.02) this.drawSnow(ctx, env, x, y, w, h);
+    drawWindowSeason(ctx, env, x, y, w, h);
     this.drawBird(ctx, env, x, y, w, h);
     ctx.restore();
 

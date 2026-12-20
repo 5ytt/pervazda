@@ -798,7 +798,8 @@ export class UI {
       </div><div class="td-c2">
       <div class="td-week"><div class="td-wt"><b>Bu hafta ${wsum} dk</b><small>${cmp}</small></div>
         <div class="td-bars">${week.map((w) => `<div class="td-bar ${w.i === 0 ? 'now' : ''}"><em>${w.m ? w.m : ''}</em><i style="height:${Math.max(3, (w.m / wmax) * 100)}%"></i><span>${wd[w.d.getDay()]}</span></div>`).join('')}</div></div>
-      <div class="td-stats"><span>🏆 En uzun seri: <b>${Math.max(st, s.bestStreak || 0)} gün</b></span><span>⏳ Toplam: <b>${Math.round(((s.focus && s.focus.total) || 0) / 60 * 10) / 10} saat</b></span></div>
+      <div class="td-stats"><span>🏆 En uzun seri: <b>${Math.max(st, s.bestStreak || 0)} gün</b></span><span>⏳ Toplam: <b>${Math.round(((s.focus && s.focus.total) || 0) / 60 * 10) / 10} saat</b></span>
+        <label class="td-bday">🎂 Doğum günün <input type="date" id="tdBday" value="${s.bday ? '2000-' + s.bday.split('-').map((v) => v.padStart(2, '0')).join('-') : ''}"></label></div>
       </div></div>`;
     const B = $('tdBody');
     B.querySelectorAll('[data-t]').forEach((inp) => {
@@ -831,6 +832,11 @@ export class UI {
       if (moods[key] === b.dataset.mood) delete moods[key]; else moods[key] = b.dataset.mood;
       g.sfx.plop(); g.save(); this.renderToday();
     }));
+    $('tdBday').onchange = (e) => {
+      const v = e.target.value;
+      if (!v) delete s.bday; else { const [, mm, dd] = v.split('-'); s.bday = `${+mm}-${+dd}`; this.toast('Not aldım. O gün köşen süslenecek 🎈', 2400); }
+      g.save();
+    };
     if ($('tdMove')) $('tdMove').onclick = () => {
       const t = new Date(now); t.setDate(t.getDate() + 1);
       const N = this.todayList(this.dayKey(t));

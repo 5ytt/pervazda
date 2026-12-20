@@ -1,4 +1,5 @@
 import { ROOM, ROOMITEMS, LAYOUT } from './data.js';
+import { occasion } from './seasonal.js';
 import { Room, roundRect } from './room.js';
 import { Tank } from './tank.js';
 import { Game, TEST } from './game.js';
@@ -107,7 +108,7 @@ function setView(v) {
 
 // ---------- Saat / gece ----------
 function timeInfo() {
-  const d = new Date(), s = S();
+  const d = params.has('date') ? new Date(params.get('date') + 'T12:00') : new Date(), s = S();
   const cityT = s.city && s.city.cityTime && wx.fresh(s, 3 * 3600000);
   const h = params.has('hour') ? +params.get('hour') : cityT ? wx.cityHour(d) : d.getHours() + d.getMinutes() / 60;
   let night;
@@ -754,6 +755,11 @@ startBtn.onclick = () => {
   amb.apply(S().mix);
   if (game.pendingWelcome) { ui.toast(game.pendingWelcome, 4500); game.pendingWelcome = null; }
   ui.updateTodayBadge();
+  // özel gün mesajı (günde bir kez)
+  {
+    const oc = occasion(new Date(timeInfo().d), S());
+    if (oc && oc.msg && S().occSeen !== game.today() + oc.key) { S().occSeen = game.today() + oc.key; setTimeout(() => ui.toast(oc.msg, 5000), 1800); }
+  }
   // günün ilk açılışında (ve liste boşsa) "Bugün" panelini nazikçe aç
   if (returning && S().todaySeen !== game.today()) {
     S().todaySeen = game.today();

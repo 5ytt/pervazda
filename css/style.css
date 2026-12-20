@@ -1024,3 +1024,5 @@ body.watch #watchHud { visibility: visible; transition: opacity .6s; }
 .td-stats { display: flex; flex-direction: column; gap: 6px; font-size: 13px; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 1px 0 rgba(120,90,60,0.14); }
 @media (max-width: 640px), (orientation: portrait) { .td-body { flex-direction: column; } }
 @media (max-height: 460px) { .td-head { padding: 10px 14px; } .td-head b { font-size: 16px; } .td-bars { height: 90px; } .td-body { padding: 10px 12px 12px; gap: 10px; } .td-item { margin-bottom: 5px; padding: 3px 6px; } }
+.td-bday { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.td-bday input { border: 1px solid #e3d6c4; border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 12.5px; background: #fffaf2; color: inherit; }
