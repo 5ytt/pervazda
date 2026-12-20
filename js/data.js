@@ -6,7 +6,7 @@ export const LAYOUT = {
   WIN: { x: 985, y: 90, w: 530, h: 390 },
   DESK: { x: 940, w: 620, top: 592 },
   BOARD: { x: 1606, y: 150, w: 184, h: 400 },
-  SHELF_X: 1830, ARM_X: 40, LAMP_X: 452, FRAMES_X: 232, CLOCK_X: 2010, MONSTERA_X: 2292, MACRAME_X: 906,
+  SHELF_X: 1830, ARM_X: 40, CAT_X: 760, LAMP_X: 452, FRAMES_X: 232, CLOCK_X: 2010, MONSTERA_X: 2292, MACRAME_X: 906,
 };
 
 // Kademeler = akvaryumlar. Ölçüler dünya biriminde (yaklaşık cm*4).
@@ -226,7 +226,7 @@ export const ROOMITEMS = {
   pouf: { cat: 'obj', name: 'Puf ve Battaniye', desc: 'Örgü puf, sepette yumuşak bir battaniye.', price: 70, stage: 0 },
   wallshelf: { cat: 'obj', name: 'Duvar Rafı', desc: 'Kupalar, küçük bir saksı ve kokulu mum.', price: 60, stage: 0 },
   pendant: { cat: 'obj', name: 'Sarkıt Lamba', desc: 'Akvaryumun üstünde sıcak bir ışık.', price: 80, stage: 0 },
-  cat: { cat: 'obj', name: 'Tekir Kedi', desc: 'Balıkları izlemeyi çok sever.', price: 250, stage: 2 },
+  cat: { cat: 'obj', name: 'Tekir Kedi', desc: 'Minderinde uyur, odak turun bitince uyanıp gerinir.', price: 0, stage: 0 },
 };
 
 export const NAMES = [

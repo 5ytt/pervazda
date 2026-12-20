@@ -32,6 +32,9 @@ export class Room {
     this.noteT = 0;
     this.hearts = [];
     this.catBlink = 0;
+    this.cat = { mode: 'sleep', t: 0, hold: 0 };
+    this.bird = { st: 'none', t: 0, wait: 18 + Math.random() * 25, x: 0.6, hop: 0, look: 1 };
+    this._prevPhase = null;
     this.regions = [];
     this.curtain = 1;
     this.win = 0;
@@ -53,6 +56,26 @@ export class Room {
     }
     for (const n of this.notes) n.t += dt;
     this.notes = this.notes.filter((n) => n.t < 3.2);
+    // kedi: odak turu bitince uyanır, gerinir, bir süre oturup pencereyi izler
+    const c = this.cat, ph = env.focus ? env.focus.phase : 'work';
+    if (this._prevPhase === 'work' && ph !== 'work') this.wakeCat(28);
+    this._prevPhase = ph;
+    c.t += dt;
+    if (c.mode === 'stretch' && c.t > 2.6) { c.mode = 'sit'; c.t = 0; }
+    else if (c.mode === 'sit' && c.t > c.hold) { c.mode = 'sleep'; c.t = 0; }
+    // kuş: gündüz, yağmursuz, perde açıkken ara sıra pervaza konar
+    const b = this.bird, okB = env.night < 0.3 && (env.rain || 0) < 0.2 && !env.storm && this.curtain > 0.5;
+    b.t += dt;
+    if (b.st === 'none') {
+      if (okB) b.wait -= dt;
+      if (b.wait <= 0) { b.st = 'in'; b.t = 0; b.x = 0.1 + Math.random() * 0.3; b.from = Math.random() < 0.5 ? -1 : 1; }
+    } else if (b.st === 'in' && b.t > 1.4) { b.st = 'perch'; b.t = 0; b.stay = 9 + Math.random() * 14; }
+    else if (b.st === 'perch') {
+      b.hop = Math.max(0, b.hop - dt * 4);
+      if (Math.random() < dt * 0.5) { b.hop = 1; b.x = Math.min(0.42, Math.max(0.08, b.x + (Math.random() - 0.5) * 0.06)); }
+      if (Math.random() < dt * 0.35) b.look = -b.look;
+      if (b.t > b.stay || !okB) this.scareBird();
+    } else if (b.st === 'out' && b.t > 1.4) { b.st = 'none'; b.wait = 35 + Math.random() * 60; }
     for (const h of this.hearts) h.t += dt;
     this.hearts = this.hearts.filter((h) => h.t < 1.6);
   }
@@ -773,6 +796,7 @@ export class Room {
     this.drawScenery(ctx, env, x, y, w, h, bot);
     if (env.rain > 0.02) this.drawRain(ctx, env, x, y, w, h);
     if (env.snow > 0.02) this.drawSnow(ctx, env, x, y, w, h);
+    this.drawBird(ctx, env, x, y, w, h);
     ctx.restore();
 
     // çerçeve
@@ -885,6 +909,68 @@ export class Room {
     const cw = lerp(w / 2 + 34, 58, open) + 12;
     this.regions.push({ id: 'curtain', x: x - 44, y: y - 30, w: cw, h: h + 100 });
     this.regions.push({ id: 'curtain', x: x + w + 44 - cw, y: y - 30, w: cw, h: h + 100 });
+    if (this.bird.st === 'perch' && this.birdPos) this.regions.push({ id: 'bird', x: this.birdPos.x - 34, y: this.birdPos.y - 50, w: 68, h: 56 });
+  }
+
+  // ---------- Pencere pervazına konan serçe ----------
+  drawBird(ctx, env, x, y, w, h) {
+    const b = this.bird;
+    if (b.st === 'none') { this.birdPos = null; return; }
+    const ly = y + h * 0.42 - 3, px = x + w * b.x;
+    let bx = px, by = ly, fly = 0, dir = b.look;
+    if (b.st === 'in') { const k = 1 - Math.min(1, b.t / 1.4), e = k * k; bx = px + b.from * e * w * 0.7; by = ly - e * h * 0.5 - Math.sin(k * Math.PI) * 30; fly = 1; dir = -b.from; }
+    if (b.st === 'out') { const k = Math.min(1, b.t / 1.4), e = k * k; bx = px + b.away * e * w * 0.8; by = ly - e * h * 0.6; fly = 1; dir = b.away; }
+    by -= b.hop * 8;
+    this.birdPos = { x: bx, y: by };
+    const n = env.night, body = css(mix('#8a6a4a', '#1a1f2a', n * 0.6)), belly = css(mix('#e9dcc6', '#2a2f3a', n * 0.6)), cap = css(mix('#6b4a32', '#161a24', n * 0.6));
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.scale(dir * 1.25, 1.25);
+    // kuyruk
+    ctx.fillStyle = cap;
+    ctx.beginPath(); ctx.moveTo(-9, -7); ctx.lineTo(-21, -12 + (fly ? Math.sin(env.t * 30) * 2 : 0)); ctx.lineTo(-19, -5); ctx.closePath(); ctx.fill();
+    // gövde
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.ellipse(0, -9, 11, 8, -0.15, 0, TAU); ctx.fill();
+    ctx.fillStyle = belly;
+    ctx.beginPath(); ctx.ellipse(2, -6, 8, 5, -0.1, 0, Math.PI); ctx.fill();
+    // kafa
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.arc(9, -16, 6.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = cap;
+    ctx.beginPath(); ctx.arc(9, -18, 5.5, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+    ctx.fillStyle = belly;
+    ctx.beginPath(); ctx.ellipse(10, -13.5, 4, 2.6, 0, 0, TAU); ctx.fill();
+    // göz ve gaga
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(11, -17, 1.3, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e0a640';
+    ctx.beginPath(); ctx.moveTo(15, -16.5); ctx.lineTo(19.5, -15.2); ctx.lineTo(15, -14); ctx.closePath(); ctx.fill();
+    // kanat
+    ctx.fillStyle = cap;
+    if (fly) {
+      const f = Math.sin(env.t * 34);
+      ctx.beginPath(); ctx.moveTo(-3, -11); ctx.quadraticCurveTo(0, -11 - 16 * f, 6, -11 - 13 * f); ctx.lineTo(4, -9); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.ellipse(-2, -10, 7, 4.2, -0.25, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,220,0.35)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(2, -9); ctx.stroke();
+      // bacaklar
+      ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(1, -2); ctx.lineTo(0, 1); ctx.moveTo(4, -2); ctx.lineTo(4, 1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  scareBird() {
+    const b = this.bird;
+    if (b.st !== 'perch') return false;
+    b.st = 'out'; b.t = 0; b.away = Math.random() < 0.5 ? -1 : 1;
+    return true;
+  }
+  wakeCat(hold = 14) {
+    const c = this.cat;
+    if (c.mode === 'sleep') { c.mode = 'stretch'; c.t = 0; }
+    c.hold = hold;
   }
 
   drawSnow(ctx, env, x, y, w, h) {
@@ -2841,110 +2927,117 @@ export class Room {
     }
   }
 
+  // Kedi: halıdaki minderinde uyur; odak turu bitince uyanıp gerinir, sonra pencereyi izler.
   drawCat(ctx, env, tank) {
-    const onChair = this.has(env.s, 'armchair');
-    const x = onChair ? LAYOUT.ARM_X + 170 : tank.T.x - 64, y = onChair ? F - 140 : F;
-    const t = env.t;
-    const breathe = 1 + Math.sin(t * 1.6) * 0.02;
-    const look = 1; // akvaryuma bakar (sağa)
+    const x = LAYOUT.CAT_X, y = F + 58, t = env.t, c = this.cat, n = env.night;
+    const fur = css(mix('#e2a35e', '#141820', n * 0.25)), dark = css(mix('#b06d35', '#141820', n * 0.25)), cream = css(mix('#f7e6cc', '#141820', n * 0.2));
     ctx.save();
     ctx.translate(x, y);
-    // gölge
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 60, 9, 0, 0, TAU);
-    ctx.fill();
-    const fur = '#d9934a', dark = '#a8652b';
-    // kuyruk
-    const ts = Math.sin(t * 1.3) * 0.5;
-    ctx.strokeStyle = fur;
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-34, -10);
-    ctx.bezierCurveTo(-80, -6, -90 + ts * 20, -50, -60 + ts * 30, -70);
-    ctx.stroke();
-    // gövde
-    ctx.fillStyle = fur;
-    ctx.beginPath();
-    ctx.ellipse(-5, -42 * breathe, 42, 44 * breathe, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = dark;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.ellipse(-20 + i * 14, -70, 5, 16, 0.3, 0, TAU);
-      ctx.fill();
-    }
-    // göğüs
-    ctx.fillStyle = '#f3dcc0';
-    ctx.beginPath();
-    ctx.ellipse(22, -40, 16, 26, 0, 0, TAU);
-    ctx.fill();
-    // patiler
-    ctx.fillStyle = '#f3dcc0';
-    ctx.beginPath();
-    ctx.ellipse(14, -4, 11, 7, 0, 0, TAU);
-    ctx.ellipse(34, -4, 11, 7, 0, 0, TAU);
-    ctx.fill();
-    // kafa
-    const hy = -96;
-    ctx.fillStyle = fur;
-    ctx.beginPath();
-    ctx.ellipse(18 * look, hy, 30, 26, 0, 0, TAU);
-    ctx.fill();
-    // kulaklar
-    const tw = Math.sin(t * 0.5) > 0.97 ? 0.3 : 0;
-    for (const ex of [0, 32]) {
-      ctx.beginPath();
-      ctx.moveTo(ex - 10, hy - 16);
-      ctx.lineTo(ex - 2 + (ex ? tw * 10 : 0), hy - 46);
-      ctx.lineTo(ex + 12, hy - 18);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#f2b5a6';
-    for (const ex of [0, 32]) {
-      ctx.beginPath();
-      ctx.moveTo(ex - 5, hy - 18);
-      ctx.lineTo(ex - 1, hy - 36);
-      ctx.lineTo(ex + 7, hy - 19);
-      ctx.fill();
-    }
-    // yüz
+    // minder
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(4, 6, 86, 14, 0, 0, TAU); ctx.fill();
+    const bg = ctx.createLinearGradient(0, -24, 0, 8);
+    bg.addColorStop(0, css(mix('#c98f9a', '#141820', n * 0.3))); bg.addColorStop(1, css(mix('#9c6470', '#141820', n * 0.3)));
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.ellipse(0, -6, 80, 22, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = css(mix('#efd3d6', '#141820', n * 0.3));
+    ctx.beginPath(); ctx.ellipse(0, -10, 62, 13, 0, 0, TAU); ctx.fill();
+    ctx.translate(0, -12);
     this.catBlink -= 1 / 60;
     if (this.catBlink < -3 - Math.random() * 3) this.catBlink = 0.15;
-    ctx.fillStyle = '#2b2b2b';
-    if (this.catBlink > 0) {
-      ctx.fillRect(14, hy - 6, 9, 2);
-      ctx.fillRect(32, hy - 6, 9, 2);
+    const eyesOpen = (cx, cy, lookX = 1.5, lookY = -1) => {
+      if (this.catBlink > 0) { ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 4, cy); ctx.lineTo(cx + 4, cy); ctx.stroke(); return; }
+      ctx.fillStyle = '#a7d46e'; ctx.beginPath(); ctx.ellipse(cx, cy, 4.6, 5.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.ellipse(cx + lookX, cy + lookY, 1.8, 4.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + lookX - 1, cy + lookY - 2, 1.1, 0, TAU); ctx.fill();
+    };
+    const ears = (hx, hy, r, tilt = 0) => {
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = fur;
+        ctx.beginPath(); ctx.moveTo(hx + s * r * 0.85, hy - r * 0.35); ctx.lineTo(hx + s * r * 0.55 + tilt, hy - r * 1.45); ctx.lineTo(hx + s * r * 0.1, hy - r * 0.8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f2b2a4';
+        ctx.beginPath(); ctx.moveTo(hx + s * r * 0.7, hy - r * 0.5); ctx.lineTo(hx + s * r * 0.55 + tilt, hy - r * 1.2); ctx.lineTo(hx + s * r * 0.28, hy - r * 0.8); ctx.closePath(); ctx.fill();
+      }
+    };
+    const face = (hx, hy, r) => {
+      ctx.fillStyle = '#e98a8a'; ctx.beginPath(); ctx.moveTo(hx - 3, hy + r * 0.22); ctx.lineTo(hx + 3, hy + r * 0.22); ctx.lineTo(hx, hy + r * 0.36); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1;
+      for (const s of [-1, 1]) for (const d of [-3, 1.5]) { ctx.beginPath(); ctx.moveTo(hx + s * 8, hy + r * 0.32 + d * 0.4); ctx.lineTo(hx + s * 26, hy + r * 0.26 + d); ctx.stroke(); }
+    };
+    if (c.mode === 'sleep') {
+      const br = 1 + Math.sin(t * 1.4) * 0.035;
+      // kuyruk öne dolanır
+      ctx.strokeStyle = fur; ctx.lineWidth = 11; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-40, -8); ctx.quadraticCurveTo(-46, 14, 0, 10); ctx.quadraticCurveTo(26, 8, 34 + Math.sin(t * 0.6) * 2, 2); ctx.stroke();
+      ctx.strokeStyle = dark; ctx.lineWidth = 11; ctx.setLineDash([6, 9]);
+      ctx.beginPath(); ctx.moveTo(-40, -8); ctx.quadraticCurveTo(-46, 14, 0, 10); ctx.stroke(); ctx.setLineDash([]);
+      // gövde (yumak)
+      ctx.fillStyle = fur;
+      ctx.beginPath(); ctx.ellipse(-6, -22 * br, 46, 26 * br, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = dark;
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(-36 + i * 15, -36 * br, 4, 12, 0.35, 0, TAU); ctx.fill(); }
+      // kafa patilerin üstünde
+      const hx = 30, hy = -22;
+      ctx.fillStyle = cream; ctx.beginPath(); ctx.ellipse(36, -6, 16, 7, 0, 0, TAU); ctx.fill();
+      ears(hx, hy, 19, -2);
+      ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(hx, hy, 21, 18, 0.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = cream; ctx.beginPath(); ctx.ellipse(hx + 2, hy + 7, 11, 7, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(hx, hy - 14, 3, 5, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 2;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(hx + s * 8, hy - 1, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+      face(hx, hy, 18);
+      // Zzz
+      ctx.fillStyle = `rgba(255,255,255,${0.55 - n * 0.1})`; ctx.font = '700 15px sans-serif'; ctx.textAlign = 'left';
+      for (let i = 0; i < 3; i++) { const k = ((t * 0.35 + i / 3) % 1); ctx.globalAlpha = Math.sin(k * Math.PI); ctx.font = `700 ${11 + k * 9}px sans-serif`; ctx.fillText('z', hx + 18 + k * 24, hy - 26 - k * 42); }
+      ctx.globalAlpha = 1;
+      this.catPos = { x: x + hx, y: y - 12 + hy - 20 };
+    } else if (c.mode === 'stretch') {
+      const k = Math.sin(Math.min(1, c.t / 2.6) * Math.PI);
+      // arka yüksekte, ön patiler ileri uzanır
+      ctx.strokeStyle = fur; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-40, -42 - k * 10); ctx.quadraticCurveTo(-64, -90 - k * 20, -46, -110 - k * 16); ctx.stroke();
+      ctx.fillStyle = fur;
+      ctx.fillRect(-38, -40 - k * 8, 10, 40 + k * 8); ctx.fillRect(-22, -40 - k * 8, 10, 40 + k * 8);
+      ctx.save(); ctx.rotate(0.12 + k * 0.18);
+      ctx.beginPath(); ctx.ellipse(-4, -42, 44, 20, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = dark; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(-24 + i * 16, -56, 4, 10, 0.3, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = cream;
+      ctx.beginPath(); ctx.ellipse(46 + k * 16, -4, 13, 6, 0, 0, TAU); ctx.ellipse(62 + k * 18, -2, 13, 6, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = fur; ctx.fillRect(28, -16, 30 + k * 16, 10);
+      const hx = 40 + k * 4, hy = -30 + k * 6;
+      ears(hx, hy, 19);
+      ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(hx, hy, 21, 19, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = cream; ctx.beginPath(); ctx.ellipse(hx + 2, hy + 8, 11, 7, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 2;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + s * 8 - 4, hy - 2); ctx.lineTo(hx + s * 8 + 4, hy - 1); ctx.stroke(); }
+      // esneme
+      ctx.fillStyle = '#9a3e46'; ctx.beginPath(); ctx.ellipse(hx + 1, hy + 10, 4, 5 * k + 1, 0, 0, TAU); ctx.fill();
+      this.catPos = { x: x + hx, y: y - 12 + hy - 20 };
     } else {
-      ctx.fillStyle = '#9bd36a';
-      ctx.beginPath();
-      ctx.ellipse(18, hy - 5, 5, 6, 0, 0, TAU);
-      ctx.ellipse(37, hy - 5, 5, 6, 0, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = '#1b1b1b';
-      ctx.beginPath();
-      ctx.ellipse(20, hy - 5, 2, 5, 0, 0, TAU);
-      ctx.ellipse(39, hy - 5, 2, 5, 0, 0, TAU);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#e58b8b';
-    ctx.beginPath();
-    ctx.moveTo(30, hy + 5);
-    ctx.lineTo(36, hy + 5);
-    ctx.lineTo(33, hy + 9);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-    ctx.lineWidth = 1;
-    for (const d of [-3, 0, 3]) {
-      ctx.beginPath();
-      ctx.moveTo(40, hy + 8 + d);
-      ctx.lineTo(62, hy + 6 + d * 2);
-      ctx.stroke();
+      // oturur, kuyruk sallanır, pencereye bakar
+      const sw = Math.sin(t * 1.7) * 0.5;
+      ctx.strokeStyle = fur; ctx.lineWidth = 11; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-26, -8); ctx.bezierCurveTo(-62, -4, -70 + sw * 14, -30, -58 + sw * 22, -52); ctx.stroke();
+      ctx.fillStyle = fur;
+      ctx.beginPath(); ctx.ellipse(-8, -34, 32, 34, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = dark; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(-26 + i * 12, -56, 4, 12, 0.3, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(10, -52, 20, 34, 0.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = cream; ctx.beginPath(); ctx.ellipse(14, -46, 12, 24, 0.1, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8, -4, 9, 6, 0, 0, TAU); ctx.ellipse(24, -4, 9, 6, 0, 0, TAU); ctx.fill();
+      const hx = 14, hy = -94 + Math.sin(t * 0.8) * 1.2;
+      ears(hx, hy, 22, Math.sin(t * 0.5) > 0.96 ? 4 : 0);
+      ctx.fillStyle = fur; ctx.beginPath(); ctx.ellipse(hx, hy, 24, 21, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = cream; ctx.beginPath(); ctx.ellipse(hx + 1, hy + 9, 12, 8, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(hx, hy - 16, 3, 5, 0, 0, TAU); ctx.fill();
+      const lookB = this.bird.st === 'perch' || this.bird.st === 'in';
+      eyesOpen(hx - 9, hy - 1, lookB ? 2 : 1.4, lookB ? -2.2 : -0.6);
+      eyesOpen(hx + 9, hy - 1, lookB ? 2 : 1.4, lookB ? -2.2 : -0.6);
+      face(hx, hy, 20);
+      this.catPos = { x: x + hx, y: y - 12 + hy - 20 };
     }
     ctx.restore();
-    this.catPos = { x: x + 18, y: y - 130 };
-    this.regions.push({ id: 'cat', x: x - 70, y: y - 140, w: 140, h: 140 });
+    this.regions.push({ id: 'cat', x: x - 90, y: y - 150, w: 180, h: 160 });
   }
 
   petCat() {

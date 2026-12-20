@@ -570,9 +570,10 @@ function tap(x, y) {
     return actions.watch(false);
   }
   if (view === 'room') {
-    if (room.has(s, 'cat')) {
+    {
       const id = room.hit(x, y);
-      if (id === 'cat') return petCat();
+      if (id === 'cat' && room.has(s, 'cat')) return petCat();
+      if (id === 'bird' && room.scareBird()) { try { snd.bird(false); } catch (e) {} return ui.toast(room.cat.mode === 'sit' ? 'Serçe pırr diye uçtu. Kedi çok üzüldü 🐦' : 'Serçe pırr diye uçup gitti 🐦', 2400); }
     }
     if (tank.hitStand(x, y)) return setView('tank');
     const id = room.hit(x, y);
@@ -704,7 +705,10 @@ function outsideText(w) {
 }
 
 function petCat() {
+  const wasAsleep = room.cat.mode === 'sleep';
+  room.wakeCat(16);
   room.petCat();
+  if (wasAsleep) ui.toast('Kedi uyandı, gerindi. Mırr…', 2200);
   snd.purr();
   game.tally('catPets', 1);
   game.hint('cat', 'Kedi mırlıyor. Balıkları izlemeyi çok seviyor ama camın ardında kalmaları iyi.');
@@ -740,6 +744,7 @@ const startBtn = document.getElementById('btnStart');
 }
 startBtn.onclick = () => {
   document.body.classList.remove('intro');
+  if (!S().catGift) { S().catGift = 1; S().room.objs.cat = true; game.save(); }
   snd.init();
   snd.resume();
   snd.setSfx(S().sfx);
@@ -786,7 +791,7 @@ window.addEventListener('pagehide', () => game.save());
 // ---------- Oda eşyası küçük resimleri ----------
 const THUMB_BOX = {
   armchair: [20, 520, 380, 320], floorlamp: [380, 280, 150, 550], monstera: [2100, 420, 360, 410],
-  painting: [30, 180, 190, 230], fairy: [0, 20, 420, 140], cat: [690, 650, 210, 180],
+  painting: [30, 180, 190, 230], fairy: [0, 20, 420, 140], cat: [660, 730, 200, 150],
   frames: [228, 280, 168, 180], wallshelf: [228, 166, 168, 120], pouf: [160, 740, 200, 150],
   pendant: [620, 10, 140, 230], macrame: [836, 10, 140, 420], candles: [1440, 405, 100, 85],
 };
@@ -829,7 +834,7 @@ function roomThumb(c, key, it, w, h) {
   c.scale(sc, sc);
   const env = { t: 0, night: 0, hour: 12, tankTop: 300, s: { room: { objs: {}, style: S().room.style, lampOn: false }, equip: { on: {} } }, date: new Date() };
   const saved = room.regions, savedCat = room.catPos;
-  ({ frames: () => room.drawFrames(c, env), wallshelf: () => room.drawWallShelf(c, env), pouf: () => room.drawPouf(c, env), pendant: () => room.drawPendant(c, env), macrame: () => room.drawMacrame(c, env), candles: () => room.drawCandles(c, env, false), armchair: () => room.drawArmchair(c, env), floorlamp: () => room.drawLamp(c, env), monstera: () => room.drawMonstera(c, env), painting: () => room.drawPainting(c, env), fairy: () => room.drawFairy(c, env, false), cat: () => room.drawCat(c, env, { T: { x: 830 } }) })[key]();
+  ({ frames: () => room.drawFrames(c, env), wallshelf: () => room.drawWallShelf(c, env), pouf: () => room.drawPouf(c, env), pendant: () => room.drawPendant(c, env), macrame: () => room.drawMacrame(c, env), candles: () => room.drawCandles(c, env, false), armchair: () => room.drawArmchair(c, env), floorlamp: () => room.drawLamp(c, env), monstera: () => room.drawMonstera(c, env), painting: () => room.drawPainting(c, env), fairy: () => room.drawFairy(c, env, false), cat: () => room.drawCat(c, { ...env, focus: null }, null) })[key]();
   room.regions = saved;
   room.catPos = savedCat;
 }
@@ -1055,6 +1060,7 @@ requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__game = game;
 window.__view = (v) => setView(v);
+window.__room = room;
 window.__dbg = () => ({ cam: { ...cam }, tg: camTarget(), view, W, H, regions: room.regions });
 
 // Bugüne ait bir not varsa hatırlat
