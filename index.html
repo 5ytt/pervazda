@@ -36,6 +36,7 @@
     </button>
 
     <div class="dock room-only" id="dock">
+      <button class="dk" id="dkToday"><span class="dk-i">🌅</span><span>Bugün</span><em class="dk-badge" id="dkTodayBadge"></em></button>
       <button class="dk" id="dkFocus"><span class="dk-i">⏱</span><span>Odak</span></button>
       <button class="dk" id="dkCal"><span class="dk-i">📅</span><span>Takvim</span></button>
       <button class="dk" id="dkRadio"><span class="dk-i">📻</span><span>Radyo</span></button>
@@ -95,6 +96,12 @@
   <div id="calendar" class="ov">
     <button class="ov-close" id="calClose" aria-label="Kapat">✕</button>
     <div class="cal" id="calBody"></div>
+  </div>
+
+  <!-- Bugün: günün 3 işi, seri, haftalık odak -->
+  <div id="today" class="ov">
+    <button class="ov-close" id="tdClose" aria-label="Kapat">✕</button>
+    <div class="td" id="tdBody"></div>
   </div>
 
   <!-- Post-it düzenleyici -->

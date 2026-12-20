@@ -52,6 +52,9 @@ export class UI {
     $('btnCare').onclick = () => a.care(true);
     $('btnView').onclick = () => a.toggleView();
     $('dkFocus').onclick = () => this.openLaptop();
+    $('dkToday').onclick = () => this.openToday();
+    $('tdClose').onclick = () => this.closeToday();
+    $('today').onclick = (e) => { if (e.target.id === 'today') this.closeToday(); };
     $('dkCal').onclick = () => this.openCalendar();
     $('dkRadio').onclick = () => this.openSheet('radio');
     $('dkNote').onclick = () => a.newNote();
@@ -107,6 +110,7 @@ export class UI {
       if (e.key !== 'Escape') return;
       if ($('laptop').classList.contains('open')) this.closeLaptop();
       if ($('calendar').classList.contains('open')) this.closeCalendar();
+      if ($('today').classList.contains('open')) this.closeToday();
       if ($('noteEd').classList.contains('open')) this.closeNote();
       if ($('board').classList.contains('open')) this.closeBoard();
     });
@@ -724,6 +728,116 @@ export class UI {
     const every = F.tech.every || 4, done = f.cycles % every;
     $('lpDots').textContent = Array.from({ length: every }, (_, k) => (k < done ? '●' : '○')).join('');
     $('lpStat').textContent = `Bugün ${f.todayMin} dk · toplam ${f.cycles} tur`;
+  }
+
+  // ---------- Bugün: günün 3 işi, odak serisi, haftalık grafik ----------
+  dayKey(d) { return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+  todayList(key) {
+    const s = this.game.s, t3 = s.today3 || (s.today3 = {});
+    if (!t3[key]) t3[key] = [{ t: '', d: false }, { t: '', d: false }, { t: '', d: false }];
+    return t3[key];
+  }
+  // seri: arka arkaya en az bir odak turu ya da bir iş bitirilen günler
+  dayActive(d) {
+    const s = this.game.s, k = this.dayKey(d);
+    return ((s.focusLog || {})[k] || 0) > 0 || ((s.today3 || {})[k] || []).some((x) => x.d && x.t);
+  }
+  streak() {
+    const d = new Date();
+    if (!this.dayActive(d)) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (n < 999 && this.dayActive(d)) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  updateTodayBadge() {
+    const L = (this.game.s.today3 || {})[this.game.today()];
+    const left = L ? L.filter((x) => x.t && !x.d).length : 0;
+    const el = $('dkTodayBadge');
+    if (!el) return;
+    el.textContent = left ? String(left) : '';
+    el.classList.toggle('on', !!left);
+  }
+  openToday() {
+    this.renderToday();
+    $('today').classList.add('open');
+  }
+  closeToday() { $('today').classList.remove('open'); this.game.save(); this.updateTodayBadge(); }
+  renderToday() {
+    const g = this.game, s = g.s, now = new Date(), key = g.today(), hr = now.getHours();
+    const L = this.todayList(key), log = s.focusLog || (s.focusLog = {}), moods = s.moods || (s.moods = {});
+    const done = L.filter((x) => x.t && x.d).length, filled = L.filter((x) => x.t).length;
+    const min = log[key] || 0, st = this.streak();
+    if (st > (s.bestStreak || 0)) s.bestStreak = st;
+    const wd = ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'];
+    const week = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(now); d.setDate(d.getDate() - i); week.push({ d, m: log[this.dayKey(d)] || 0, i }); }
+    let prev = 0;
+    for (let i = 13; i >= 7; i--) { const d = new Date(now); d.setDate(d.getDate() - i); prev += log[this.dayKey(d)] || 0; }
+    const wsum = week.reduce((a, b) => a + b.m, 0), wmax = Math.max(60, ...week.map((w) => w.m));
+    const cmp = prev ? (wsum >= prev ? `geçen haftadan ${wsum - prev} dk fazla 🌱` : `geçen hafta ${prev} dk idi`) : 'ilk haftan, güzel başlangıç';
+    const evening = hr >= 18 || hr < 4;
+    const head = hr < 4 ? 'Gece yarısı özeti' : hr < 11 ? 'Günaydın! Bugünün 3 işi' : hr < 18 ? 'Bugünün 3 işi' : 'Günün özeti';
+    const moodK = ['😊', '🥰', '😌', '😐', '😴', '😣', '🥳', '📚'];
+    const flame = st >= 7 ? '🔥🔥' : st ? '🔥' : '🕯';
+    const msg = filled === 0 ? 'Küçük ve net üç iş yaz. Hepsi bitmese de olur, başlamak yeter.'
+      : done === filled ? 'Hepsi bitti! Kendine bir çay ısmarla. ☕'
+      : done ? `${done}/${filled} tamam, devam!` : 'Birini seç, bir odak turu başlat.';
+    $('tdBody').innerHTML = `
+      <div class="td-head"><div><b>${head}</b><small>${now.getDate()} ${['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'][now.getMonth()]}</small></div>
+        <div class="td-streak" title="Arka arkaya aktif gün"><span>${flame}</span><b>${st}</b><small>gün seri</small></div></div>
+      <div class="td-body"><div class="td-c1">
+      <div class="td-list">${L.map((x, i) => `<div class="td-item ${x.d ? 'done' : ''}">
+          <button class="td-chk" data-chk="${i}" aria-label="Bitti">${x.d ? '✓' : ''}</button>
+          <input type="text" data-t="${i}" maxlength="60" placeholder="${['En önemli iş…', 'İkinci iş…', 'Küçük bir iş…'][i]}" value="${esc(x.t)}">
+          ${x.t && !x.d ? `<button class="td-go" data-go="${i}" title="Bununla odak turu başlat">⏱</button>` : ''}
+        </div>`).join('')}</div>
+      <p class="td-msg">${msg}</p>
+      ${evening && L.some((x) => x.t && !x.d) ? '<button class="td-move" id="tdMove">Bitmeyenleri yarına aktar →</button>' : ''}
+      ${evening ? `<div class="td-sum"><div><b>${min}</b><small>dk odak</small></div><div><b>${done}/${filled || 3}</b><small>iş</small></div><div><b>${(s.focus && s.focus.day === key ? s.focus.cycles : 0) || Math.round(min / 25)}</b><small>tur</small></div></div>
+        <div class="td-mood"><span>Günün nasıldı?</span>${moodK.map((m) => `<button data-mood="${m}" class="${moods[key] === m ? 'on' : ''}">${m}</button>`).join('')}</div>` : ''}
+      </div><div class="td-c2">
+      <div class="td-week"><div class="td-wt"><b>Bu hafta ${wsum} dk</b><small>${cmp}</small></div>
+        <div class="td-bars">${week.map((w) => `<div class="td-bar ${w.i === 0 ? 'now' : ''}"><em>${w.m ? w.m : ''}</em><i style="height:${Math.max(3, (w.m / wmax) * 100)}%"></i><span>${wd[w.d.getDay()]}</span></div>`).join('')}</div></div>
+      <div class="td-stats"><span>🏆 En uzun seri: <b>${Math.max(st, s.bestStreak || 0)} gün</b></span><span>⏳ Toplam: <b>${Math.round(((s.focus && s.focus.total) || 0) / 60 * 10) / 10} saat</b></span></div>
+      </div></div>`;
+    const B = $('tdBody');
+    B.querySelectorAll('[data-t]').forEach((inp) => {
+      inp.oninput = () => { L[+inp.dataset.t].t = inp.value; };
+      inp.onchange = () => { g.save(); this.renderToday(); };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { inp.blur(); const nx = B.querySelector(`[data-t="${+inp.dataset.t + 1}"]`); if (nx) nx.focus(); } };
+    });
+    B.querySelectorAll('[data-chk]').forEach((b) => (b.onclick = () => {
+      const x = L[+b.dataset.chk];
+      if (!x.t.trim()) { B.querySelector(`[data-t="${b.dataset.chk}"]`).focus(); return; }
+      x.d = !x.d;
+      if (x.d && !x.paid) {
+        x.paid = true;
+        s.pearls += 5; s.totals.pearls += 5;
+        this.toast('Bir iş bitti! +5 inci ✓', 2200);
+        if (L.filter((y) => y.t).every((y) => y.d) && L.filter((y) => y.t).length === 3) {
+          s.pearls += 15; s.totals.pearls += 15;
+          g.journal('Günün üç işi de tamamlandı.');
+          setTimeout(() => this.banner('Harika gün', 'Üç iş de bitti', 'Bugün kendine iyi davrandın. +15 inci bonus.'), 400);
+        }
+      }
+      g.sfx.plop(); g.save(); this.renderToday(); this.updateTodayBadge();
+    }));
+    B.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
+      const F = this.a.focus;
+      F.st.task = L[+b.dataset.go].t;
+      g.save(); this.closeToday(); this.openLaptop();
+    }));
+    B.querySelectorAll('[data-mood]').forEach((b) => (b.onclick = () => {
+      if (moods[key] === b.dataset.mood) delete moods[key]; else moods[key] = b.dataset.mood;
+      g.sfx.plop(); g.save(); this.renderToday();
+    }));
+    if ($('tdMove')) $('tdMove').onclick = () => {
+      const t = new Date(now); t.setDate(t.getDate() + 1);
+      const N = this.todayList(this.dayKey(t));
+      for (const x of L) if (x.t && !x.d) { const slot = N.find((y) => !y.t); if (slot) { slot.t = x.t; x.t = x.t + ' →'; x.d = false; } }
+      for (let i = 0; i < L.length; i++) if (L[i].t.endsWith(' →')) L[i] = { t: '', d: false };
+      g.save(); this.toast('Yarının listesine eklendi. İyi dinlenmeler 🌙', 2600); this.renderToday(); this.updateTodayBadge();
+    };
   }
 
   // ---------- Takvim ve günlük notlar ----------

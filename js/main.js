@@ -748,6 +748,13 @@ startBtn.onclick = () => {
   applyRadio();
   amb.apply(S().mix);
   if (game.pendingWelcome) { ui.toast(game.pendingWelcome, 4500); game.pendingWelcome = null; }
+  ui.updateTodayBadge();
+  // günün ilk açılışında (ve liste boşsa) "Bugün" panelini nazikçe aç
+  if (returning && S().todaySeen !== game.today()) {
+    S().todaySeen = game.today();
+    const L = (S().today3 || {})[game.today()];
+    if (!L || !L.some((x) => x.t)) setTimeout(() => { if (!document.querySelector('.ov.open')) ui.openToday(); }, 900);
+  }
   if (!returning) {
     setTimeout(() => ui.banner('Hoş geldin', 'Çalışma Köşen', 'Odaklan, not al, müziğini aç. Pencereden dünya akıp gitsin.'), 500);
     setTimeout(() => game.hint('start', 'Alttaki menüden Odak, Takvim, Radyo ve Not\'a ulaşırsın. Masaya dokun: yaklaş. Odada sağa sola kaydırarak kitaplığa ve akvaryuma bakabilirsin.'), 4500);

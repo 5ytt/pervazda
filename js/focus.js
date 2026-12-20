@@ -103,6 +103,8 @@ export class Focus {
         f.cycles++;
         f.todayMin += t.work;
         f.total += t.work;
+        const lg = g.s.focusLog || (g.s.focusLog = {});
+        lg[g.today()] = (lg[g.today()] || 0) + t.work;
         const reward = Math.min(20, Math.round(t.work / 5));
         g.s.pearls += reward;
         g.s.totals.pearls += reward;
