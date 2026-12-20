@@ -393,6 +393,7 @@ function updateWatchHud() {
   $('whRadioName').textContent = name;
   $('whRadio').textContent = r.on ? '❚❚' : '▶';
   $('whRadio').classList.toggle('on', !!r.on);
+  $('whAmb').classList.toggle('on', Object.values(S().mix || {}).some((v) => v > 0));
   document.body.classList.toggle('whdim', performance.now() - whIdle > 7000);
 }
 {
@@ -404,6 +405,17 @@ function updateWatchHud() {
   $('whSkip').onclick = () => { focus.skip(); snd.click(); updateWatchHud(); };
   $('whRadio').onclick = () => { actions.radio({ on: !S().radio.on }); updateWatchHud(); };
   $('whRadioNext').onclick = () => { actions.netStep(1); updateWatchHud(); };
+  // ortam sesleri: tek dokunuşla duraklat / kaldığın karışımla devam et
+  $('whAmb').onclick = () => {
+    const s = S(), cur = s.mix || {}, on = Object.values(cur).some((v) => v > 0);
+    if (on) { s.mixPaused = { ...cur }; Object.keys(cur).forEach((k) => actions.mix(k, 0)); ui.toast('Ortam sesleri duraklatıldı', 1600); }
+    else {
+      const p = s.mixPaused && Object.values(s.mixPaused).some((v) => v > 0) ? s.mixPaused : { rain: 0.5, fire: 0.3 };
+      Object.entries(p).forEach(([k, v]) => actions.mix(k, v));
+      ui.toast('Ortam sesleri açıldı', 1600);
+    }
+    updateWatchHud();
+  };
   window.__pokeWatch = poke;
 }
 setInterval(updateWatchHud, 1000);

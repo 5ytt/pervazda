@@ -404,7 +404,9 @@ export class UI {
       const mix = s.mix || {};
       body = `<p class="sub">Sesleri karıştır, kendi ortamını yap. Radyoyla birlikte de çalar.</p>
         <div class="mix">${AMBIENCES.map((a) => `<label class="mx ${mix[a.id] > 0 ? 'on' : ''}"><span class="mx-i">${a.ico}</span><span class="mx-n">${a.name}</span><input type="range" min="0" max="100" value="${Math.round((mix[a.id] || 0) * 100)}" data-mix="${a.id}"></label>`).join('')}</div>
-        <div class="mix-presets"><button data-pre="rainy">Yağmurlu akşam</button><button data-pre="cabin">Dağ evi</button><button data-pre="cafe">Kafede ders</button><button data-pre="sea">Deniz kenarı</button><button data-pre="off">Hepsini kapat</button></div>`;
+        <div class="mix-presets"><button data-pre="rainy">🌧 Yağmurlu akşam</button><button data-pre="cabin">🔥 Dağ evi</button><button data-pre="cafe">☕ Kafede ders</button><button data-pre="sea">🌊 Deniz kenarı</button><button data-pre="summer">🦗 Yaz gecesi</button><button data-pre="lib">📚 Kütüphane</button><button data-pre="cat">🐈 Kucakta kedi</button><button data-pre="off">✕ Hepsini kapat</button></div>
+        <h4 class="mix-h">Karışımlarım</h4>
+        <div class="mix-presets mine">${(s.mixes || []).map((p, i) => `<button data-my="${i}">★ ${esc(p.name)}<i data-mydel="${i}">✕</i></button>`).join('')}<button id="mixSave" class="save">＋ Şu anki karışımı kaydet</button></div>`;
     }
     $('sheetBody').innerHTML = `
       <div class="radio-head"><h3>Radyo</h3>
@@ -473,7 +475,23 @@ export class UI {
       this.a.mix(inp.dataset.mix, inp.value / 100);
       inp.parentElement.classList.toggle('on', inp.value > 0);
     }));
-    const PRE = { rainy: { rain: 0.6, clock: 0.25, brown: 0 }, cabin: { fire: 0.6, wind: 0.35, rain: 0 }, cafe: { cafe: 0.55, rain: 0.2 }, sea: { waves: 0.7, wind: 0.2, forest: 0.2 }, off: {} };
+    const PRE = { rainy: { rain: 0.6, clock: 0.25, brown: 0 }, cabin: { fire: 0.6, wind: 0.35, rain: 0 }, cafe: { cafe: 0.55, rain: 0.2, keys: 0.25 }, sea: { waves: 0.7, wind: 0.2, forest: 0.2 }, summer: { night: 0.55, stream: 0.3, wind: 0.15 }, lib: { clock: 0.3, keys: 0.2, brown: 0.25 }, cat: { purr: 0.6, fire: 0.35, rain: 0.25 }, off: {} };
+    document.querySelectorAll('[data-my]').forEach((b) => (b.onclick = (e) => {
+      const i = +b.dataset.my, L = this.game.s.mixes;
+      if (e.target.dataset.mydel != null) { L.splice(i, 1); this.game.save(); return this.renderRadio(); }
+      AMBIENCES.forEach((a) => this.a.mix(a.id, L[i].mix[a.id] || 0));
+      this.renderRadio();
+    }));
+    if ($('mixSave')) $('mixSave').onclick = () => {
+      const cur = { ...(this.game.s.mix || {}) };
+      Object.keys(cur).forEach((k) => { if (!(cur[k] > 0)) delete cur[k]; });
+      if (!Object.keys(cur).length) return this.toast('Önce birkaç sesi aç, sonra kaydet.');
+      const L = this.game.s.mixes || (this.game.s.mixes = []);
+      const names = AMBIENCES.filter((a) => cur[a.id]).sort((x, y) => cur[y.id] - cur[x.id]).slice(0, 2).map((a) => a.name);
+      L.push({ name: names.join(' + '), mix: cur });
+      if (L.length > 6) L.shift();
+      this.game.save(); this.toast('Karışım kaydedildi ★'); this.renderRadio();
+    };
     document.querySelectorAll('[data-pre]').forEach((b) => (b.onclick = () => {
       const p = PRE[b.dataset.pre];
       AMBIENCES.forEach((a) => this.a.mix(a.id, p[a.id] || 0));

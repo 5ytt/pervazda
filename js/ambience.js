@@ -8,6 +8,10 @@ export const AMBIENCES = [
   { id: 'cafe', name: 'Kafe', ico: '☕' },
   { id: 'brown', name: 'Derin gürültü', ico: '〰' },
   { id: 'clock', name: 'Tik tak', ico: '🕰' },
+  { id: 'stream', name: 'Dere', ico: '💧' },
+  { id: 'night', name: 'Cırcır böceği', ico: '🦗' },
+  { id: 'keys', name: 'Klavye', ico: '⌨' },
+  { id: 'purr', name: 'Kedi mırlaması', ico: '🐈' },
 ];
 
 export class Ambience {
@@ -116,6 +120,46 @@ export class Ambience {
       };
     } else if (id === 'brown') {
       add(this.loop(this.brownBuf, 'lowpass', 800, 0.3, 0.7, out));
+    } else if (id === 'stream') {
+      const w = add(this.loop(this.pinkBuf, 'bandpass', 1800, 0.6, 0.5, out));
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 0.7; lg.gain.value = 500;
+      lfo.connect(lg).connect(w.fl.frequency); lfo.start();
+      L.nodes.push({ src: lfo });
+      L.tick = (t) => { if (Math.random() < 0.5) this.ping(out, t + Math.random() * 0.08, 700 + Math.random() * 1600, 0.03 + Math.random() * 0.04, 0.05, 9); };
+    } else if (id === 'night') {
+      add(this.loop(this.brownBuf, 'lowpass', 300, 0.3, 0.15, out));
+      L.tick = (t) => {
+        if (Math.random() < 0.09) {
+          const f = 4300 + Math.random() * 600, n = 3 + ((Math.random() * 4) | 0);
+          for (let i = 0; i < n; i++) {
+            const o = ctx.createOscillator(), g = ctx.createGain(), s = t + i * 0.055;
+            o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.02, s + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.04);
+            o.connect(g).connect(out); o.start(s); o.stop(s + 0.05);
+          }
+        }
+      };
+    } else if (id === 'keys') {
+      L.tick = (t) => {
+        // yazma ritmi: kelime grupları, arada duraklama
+        if (!L.burst && Math.random() < 0.08) L.burst = 3 + ((Math.random() * 9) | 0);
+        if (L.burst) {
+          L.burst--;
+          this.ping(out, t + Math.random() * 0.03, 1800 + Math.random() * 1600, 0.05 + Math.random() * 0.05, 0.025, 4);
+          if (Math.random() < 0.08) this.ping(out, t + 0.04, 900, 0.07, 0.05, 3); // boşluk tuşu
+        }
+      };
+    } else if (id === 'purr') {
+      const w = add(this.loop(this.brownBuf, 'lowpass', 260, 0.8, 0, out));
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 26; lg.gain.value = 0.5;
+      lfo.connect(lg).connect(w.g.gain); lfo.start();
+      const br = ctx.createOscillator(), bg = ctx.createGain();
+      br.frequency.value = 0.28; bg.gain.value = 0.35;
+      br.connect(bg).connect(w.g.gain); br.start();
+      w.g.gain.value = 0.6;
+      L.nodes.push({ src: lfo }, { src: br });
     } else if (id === 'clock') {
       let k = 0;
       L.tick = (t) => {
