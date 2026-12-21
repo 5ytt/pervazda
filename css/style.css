@@ -714,7 +714,7 @@ body.watch #shelfBar { opacity: 0 !important; pointer-events: none !important; }
 .sheet .sheet-x { right: 26px; }
 .radio-head { padding-right: 40px; }
 .sheet h3 { padding-right: 40px; }
-body:has(#sheetWrap.open) #btnZen, body:has(.ov.open) #btnZen, body:has(#reader.open) #btnZen { opacity: 0; pointer-events: none; }
+body:has(#sheetWrap.open) .lbl-btn, body:has(.ov.open) .lbl-btn, body:has(#reader.open) .lbl-btn { opacity: 0; pointer-events: none; }
 body:has(#reader.open) .dock, body:has(.ov.open) .dock { opacity: 0; pointer-events: none; }
 body:has(#reader.open) #miniTimer, body:has(.ov.open) #miniTimer { opacity: 0; pointer-events: none; }
 @media (min-width: 601px) {
@@ -825,7 +825,7 @@ body:has(#reader.open) #miniTimer, body:has(.ov.open) #miniTimer { opacity: 0; p
 .ff-c { border-radius: 10px; background: linear-gradient(180deg, #f4dcb4, #e2be88); color: #5a3a24; font-size: calc(var(--bs) / 9); font-weight: 900; padding: 0; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); }
 .ff-c.ok { background: linear-gradient(180deg, #e2f0d4, #bcd9a4); }
 .ff-c.e { background: transparent; box-shadow: none; }
-body:has(#games.open) .dock, body:has(#games.open) #btnZen, body:has(#games.open) #miniTimer { opacity: 0; pointer-events: none; }
+body:has(#games.open) .dock, body:has(#games.open) .lbl-btn, body:has(#games.open) #miniTimer { opacity: 0; pointer-events: none; }
 #games .ov-close { z-index: 2; background: #6a4a35; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
 .dm, .g48, .mn, .ff, .sd { box-sizing: border-box; }
 .dm-c, .sd-c, .mn-c, .ff-c, .g48-c, .xo-c, .mm-c { min-width: 0; min-height: 0; }
@@ -890,7 +890,7 @@ body.watch #watchHud { opacity: 1; }
 body.watch #watchHud > * { pointer-events: auto; }
 body.watch.whdim #watchHud .wh-top, body.watch.whdim #watchHud .wh-exit, body.watch.whdim #watchHud .wh-music, body.watch.whdim #watchHud .wh-side { opacity: .28; }
 body.watch.whdim #watchHud .wh-timer { opacity: .72; }
-body.watch #miniTimer, body.watch .dock, body.watch #btnZen { opacity: 0 !important; pointer-events: none !important; }
+body.watch #miniTimer, body.watch .dock, body.watch .lbl-btn { opacity: 0 !important; pointer-events: none !important; }
 #watchHud .wh-top, #watchHud .wh-exit, #watchHud .wh-music, #watchHud .wh-side, #watchHud .wh-timer { transition: opacity .8s; }
 .wh-top { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none !important; }
 .wh-clock b { display: block; font-size: clamp(30px, 7vh, 64px); font-weight: 300; letter-spacing: .02em; line-height: 1; text-shadow: 0 2px 14px rgba(0,0,0,.45); }
@@ -1103,3 +1103,56 @@ body.lowpower #scene { visibility: hidden; }
 .td-bk.warn { background: #ffcf9a; color: #3a2418; }
 
 .intro-brand { font-size: 13px; font-weight: 800; letter-spacing: 6px; text-transform: uppercase; opacity: .7; margin-bottom: 10px; }
+
+/* ---------- Telefon ve tablet: bulanıklık yok (her karede yeniden hesaplanıp cihazı ısıtıyordu), yerine daha dolgun zemin ---------- */
+@media (pointer: coarse) {
+  :root { --glass: rgba(74, 52, 40, 0.78); --glass-strong: rgba(74, 52, 40, 0.9); }
+  *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .sheet { background: rgba(56, 40, 32, 0.96); }
+  .tool-hint, .level { background: rgba(24, 58, 68, 0.88); }
+  .wh-wx, .wh-exit, .wh-music, .wh-side { background: rgba(30, 23, 19, 0.6); }
+  .wh-timer { background: rgba(34, 25, 20, 0.78); }
+}
+
+/* Görünmeyen animasyonlar dursun: ekranı boşuna saniyede 60-120 kez yeniletiyorlardı */
+#intro { visibility: hidden; transition: opacity 0.8s ease, visibility 0s 0.8s; }
+body.intro #intro { visibility: visible; transition: opacity 0.8s ease; }
+body:not(.intro) #intro * { animation: none !important; }
+#sheetWrap:not(.open) * { animation: none !important; }
+body.zen .chip.ready { animation: none; }
+
+/* ---------- Üstteki yazılı düğmeler: İzle ve Ayarlar ---------- */
+.top .lbl-btn { width: auto; min-width: 44px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 13px 0 10px; font-size: 13px; font-weight: 800; margin-left: 0; }
+.top #btnZen { margin-left: auto; }
+@media (max-width: 520px) { .top .lbl-btn { width: 44px; padding: 0; } .top .lbl-btn span { display: none; } }
+@media (max-width: 420px) { body:not(.tankview) .wx .wx-c { display: none; } }
+
+/* ---------- Sesler paneli ---------- */
+.rtabs button { position: relative; }
+.rtabs .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7fd39b; margin-left: 6px; vertical-align: middle; }
+.mute-all { font-size: 12px; font-weight: 800; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,0.12); white-space: nowrap; }
+.sheet[data-mode="radio"] .rtabs { margin: 8px 0 10px; }
+.sheet[data-mode="radio"] .mix-h { margin: 12px 0 6px; }
+.sheet[data-mode="radio"] .mix-presets { margin: 0 0 4px; }
+.sheet[data-mode="radio"] .mix-presets button { padding: 10px 13px; font-size: 13px; }
+
+/* ---------- Bugün: ana ekrana ekle daveti ---------- */
+.td-inst { display: flex; align-items: center; gap: 10px; margin: 10px 14px 0; padding: 8px 8px 8px 12px; border-radius: 14px; background: rgba(63,143,152,0.14); }
+.td-inst > span { font-size: 22px; }
+.td-inst div { flex: 1; min-width: 0; }
+.td-inst b { display: block; font-size: 14px; }
+.td-inst small { display: block; font-size: 12px; opacity: 0.75; }
+.td-inst button { min-width: 40px; height: 40px; border-radius: 12px; font-weight: 800; font-size: 13px; }
+.td-inst #tdInst { padding: 0 16px; background: #3f8f98; color: #fff; }
+
+/* Yakınlaştırırken düğmeler çekilsin, bakılan şey görünsün */
+body.zoomed #hud, body.zoomed #toasts, body.zoomed #shelfBar, body.zoomed #miniTimer { opacity: 0 !important; pointer-events: none; transition: opacity 0.2s; }
+/* Dik telefonda menü iki satır, adlar görünür */
+@media (max-width: 520px) {
+  .dock { flex-wrap: wrap; justify-content: center; width: min(100%, 350px); }
+  .dk { width: 62px; height: 50px; }
+  #toasts { bottom: calc(138px + var(--sab)); }
+  body:not(.tankview):not(.zen):not(.watch) #miniTimer { bottom: calc(138px + var(--sab)); }
+  .dk span:nth-child(2) { display: block !important; font-size: 10.5px; }
+}
+body.watch #rotateHint, body.tankview #rotateHint { display: none !important; }

@@ -20,6 +20,7 @@ const ICONS = {
   room: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
   tank: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M3 10c3 1.5 6-1.5 9 0s6 1.5 9 0"/><path d="M9 15l2-1.5L9 12M11 13.5h4"/></svg>',
   eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.6"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M4 14v6h6M20 10V4h-6M4 20l6-6M20 4l-6 6"/></svg>',
   feed: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2"/><circle cx="15" cy="7" r="1.6"/><circle cx="12" cy="13" r="2"/><circle cx="7" cy="16" r="1.4"/><circle cx="16" cy="15" r="1.6"/></svg>',
   drain: '<svg viewBox="0 0 24 24"><path d="M6 3v9a6 6 0 0 0 12 0V3"/><path d="M6 10h12"/><path d="M12 16v5"/></svg>',
@@ -39,7 +40,9 @@ export class UI {
     this.shopTab = 'fish';
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     document.querySelectorAll('[data-ico]').forEach((el) => (el.innerHTML = ICONS[el.dataset.ico]));
-    $('btnZen').innerHTML = ICONS.eye;
+    $('btnZen').innerHTML = ICONS.eye + '<span>İzle</span>';
+    $('btnSet').innerHTML = ICONS.gear + '<span>Ayarlar</span>';
+    $('btnSet').onclick = () => this.openSheet('set');
     $('zenExit').innerHTML = ICONS.close;
     document.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', () => this.closeSheet()));
   }
@@ -234,6 +237,7 @@ export class UI {
     else if (mode === 'test') this.renderTest();
     else if (mode === 'city') this.renderCity();
     else if (mode === 'edit') this.renderEdit();
+    else if (mode === 'set') this.renderSettings();
     $('sheetWrap').classList.add('open');
   }
   closeSheet() {
@@ -371,9 +375,10 @@ export class UI {
   }
 
   renderRadio() {
-    const s = this.game.s, r = s.radio, tab = this.radioTab || (r.src === 'net' ? 'net' : 'local');
+    const s = this.game.s, r = s.radio, tab = this.radioTab || 'amb';
     this.radioTab = tab;
-    const now = r.src === 'net' && r.net ? `<b>${esc(r.net.name)}</b><small>internet · ${esc(r.net.tag || '')}</small>` : `<b>${CHANNELS[r.ch].freq} · ${CHANNELS[r.ch].name}</b><small>yerel · internetsiz</small>`;
+    const now = r.src === 'net' && r.net ? `<b>${esc(r.net.name)}</b><small>canlı radyo · ${esc(r.net.tag || '')}</small>` : `<b>${CHANNELS[r.ch].freq} · ${CHANNELS[r.ch].name}</b><small>lo-fi · internetsiz</small>`;
+    const mixOn = Object.values(s.mix || {}).some((v) => v > 0), anyOn = r.on || mixOn;
     let body = '';
     const isFav = r.src === 'net' && r.net && (r.favs || []).some((f) => f.url === r.net.url);
     const ctrlHTML = `<div class="ctrl"><button id="nPrev" aria-label="Önceki">⏮</button><button id="nPlay" class="main">${r.on ? '❚❚' : '▶'}</button><button id="nNext" aria-label="Sonraki">⏭</button>
@@ -381,7 +386,7 @@ export class UI {
           <button id="nSleep" aria-label="Uyku zamanlayıcısı">🌙<em id="sleepLeft"></em></button></div>
         <div class="sleeprow" id="sleepRow" hidden>${[0, 15, 30, 45, 60, 90].map((n) => `<button data-sleep="${n}">${n ? n + ' dk' : 'Kapat'}</button>`).join('')}</div>`;
     if (tab === 'local') {
-      body = `<p class="sub">Telefonunda anlık üretilir: internet ve veri harcamaz.</p>
+      body = `<p class="sub">Sakin müzik kanalları. Telefonunda anlık üretilir, internet harcamaz.</p>
         <div class="chan-grid">${CHANNELS.map((c, i) => `<button class="chan ${r.src !== 'net' && r.ch === i ? 'on' : ''}" data-ch="${i}"><b>${c.freq}</b><span><strong>${c.name}</strong><small>${c.desc}</small></span></button>`).join('')}</div>`;
     } else if (tab === 'net') {
       const sub = this.netSub || 'mood';
@@ -403,23 +408,25 @@ export class UI {
         ${list}`;
     } else {
       const mix = s.mix || {};
-      body = `<p class="sub">Sesleri karıştır, kendi ortamını yap. Radyoyla birlikte de çalar.</p>
+      body = `<h4 class="mix-h">Hazır ortamlar · tek dokunuş</h4>
+        <div class="mix-presets"><button data-pre="rainy">🌧 Yağmurlu akşam</button><button data-pre="cabin">🔥 Dağ evi</button><button data-pre="cafe">☕ Kafede ders</button><button data-pre="sea">🌊 Deniz kenarı</button><button data-pre="summer">🦗 Yaz gecesi</button><button data-pre="lib">📚 Kütüphane</button><button data-pre="cat">🐈 Kucakta kedi</button><button data-pre="off">✕ Kapat</button></div>
+        <h4 class="mix-h">Kendin karıştır</h4>
         <div class="mix">${AMBIENCES.map((a) => `<label class="mx ${mix[a.id] > 0 ? 'on' : ''}"><span class="mx-i">${a.ico}</span><span class="mx-n">${a.name}</span><input type="range" min="0" max="100" value="${Math.round((mix[a.id] || 0) * 100)}" data-mix="${a.id}"></label>`).join('')}</div>
-        <div class="mix-presets"><button data-pre="rainy">🌧 Yağmurlu akşam</button><button data-pre="cabin">🔥 Dağ evi</button><button data-pre="cafe">☕ Kafede ders</button><button data-pre="sea">🌊 Deniz kenarı</button><button data-pre="summer">🦗 Yaz gecesi</button><button data-pre="lib">📚 Kütüphane</button><button data-pre="cat">🐈 Kucakta kedi</button><button data-pre="off">✕ Hepsini kapat</button></div>
         <h4 class="mix-h">Karışımlarım</h4>
         <div class="mix-presets mine">${(s.mixes || []).map((p, i) => `<button data-my="${i}">★ ${esc(p.name)}<i data-mydel="${i}">✕</i></button>`).join('')}<button id="mixSave" class="save">＋ Şu anki karışımı kaydet</button></div>`;
     }
     $('sheetBody').innerHTML = `
-      <div class="radio-head"><h3>Radyo</h3>
-        <label class="switch"><input type="checkbox" id="radioOn" ${r.on ? 'checked' : ''}><span></span></label></div>
+      <div class="radio-head"><h3>Sesler</h3>${anyOn ? '<button class="mute-all" id="muteAll">🔇 Hepsini sustur</button>' : ''}</div>
+      <div class="tabs rtabs">${[['amb', '🌧 Ortam', mixOn], ['local', '🎵 Lo-fi', r.on && r.src !== 'net'], ['net', '📻 Radyo', r.on && r.src === 'net']].map(([k, n, live]) => `<button data-rt="${k}" class="${tab === k ? 'on' : ''}">${n}${live ? '<i class="live"></i>' : ''}</button>`).join('')}</div>
+      ${tab === 'amb' ? body : ''}
+      ${tab === 'amb' ? '<h4 class="mix-h">Birlikte çalan müzik</h4>' : ''}
       <div class="now"><div class="eq ${r.on ? 'on' : ''}" id="radioEq"><i></i><i></i><i></i><i></i></div><div class="now-t">${now}<em id="netSt"></em></div></div>
       ${ctrlHTML}
-      <div class="slider-row"><span>Ses</span><input type="range" id="radioVol" min="0" max="100" value="${Math.round(r.vol * 100)}"></div>
-      <div class="tabs rtabs">${[['local', 'Yerel'], ['net', 'İnternet'], ['amb', 'Ortam sesleri']].map(([k, n]) => `<button data-rt="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${body}
-      <div class="slider-row"><span>Efekt sesleri</span><label class="switch"><input type="checkbox" id="sfxOn" ${s.sfx ? 'checked' : ''}><span></span></label></div>`;
+      <div class="slider-row"><span>Müzik sesi</span><input type="range" id="radioVol" min="0" max="100" value="${Math.round(r.vol * 100)}"></div>
+      ${tab === 'amb' ? '' : body}
+      <div class="slider-row"><span>Dokunma ve oda sesleri</span><label class="switch"><input type="checkbox" id="sfxOn" ${s.sfx ? 'checked' : ''}><span></span></label></div>`;
     this.radioState();
-    $('radioOn').onchange = (e) => this.a.radio({ on: e.target.checked });
+    if ($('muteAll')) $('muteAll').onclick = () => { this.a.radio({ on: false }); AMBIENCES.forEach((a) => this.a.mix(a.id, 0)); this.renderRadio(); };
     $('radioVol').oninput = (e) => this.a.radio({ vol: e.target.value / 100 });
     $('sfxOn').onchange = (e) => this.a.sfx(e.target.checked);
     document.querySelectorAll('[data-rt]').forEach((b) => (b.onclick = () => { this.radioTab = b.dataset.rt; this.renderRadio(); }));
@@ -808,9 +815,11 @@ export class UI {
     const msg = filled === 0 ? 'Küçük ve net üç iş yaz. Hepsi bitmese de olur, başlamak yeter.'
       : done === filled ? 'Hepsi bitti! Kendine bir çay ısmarla. ☕'
       : done ? `${done}/${filled} tamam, devam!` : 'Birini seç, bir odak turu başlat.';
+    const ins = SET.installState(), askInst = !ins.standalone && (ins.canPrompt || ins.ios || ins.android) && Date.now() - (s.instLater || 0) > 10 * 864e5;
     $('tdBody').innerHTML = `
       <div class="td-head"><div><b>${head}</b><small>${now.getDate()} ${['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'][now.getMonth()]}</small></div>
         <div class="td-streak" title="Arka arkaya aktif gün"><span>${flame}</span><b>${st}</b><small>gün seri</small></div></div>
+      ${askInst ? '<div class="td-inst"><span>📲</span><div><b>Ana ekranına ekle</b><small>Tam ekran açılır, internetsiz de çalışır.</small></div><button id="tdInst">Ekle</button><button id="tdInstX" aria-label="Sonra">✕</button></div>' : ''}
       <div class="td-body"><div class="td-c1">
       <div class="td-list">${L.map((x, i) => `<div class="td-item ${x.d ? 'done' : ''}">
           <button class="td-chk" data-chk="${i}" aria-label="Bitti">${x.d ? '✓' : ''}</button>
@@ -859,7 +868,12 @@ export class UI {
       if (moods[key] === b.dataset.mood) delete moods[key]; else moods[key] = b.dataset.mood;
       g.sfx.plop(); g.save(); this.renderToday();
     }));
-    $('tdBackup').onclick = () => { this.closeToday(); this.editTab = 'set'; this.openSheet('edit'); };
+    $('tdBackup').onclick = () => { this.closeToday(); this.openSheet('set'); };
+    if ($('tdInst')) $('tdInst').onclick = async () => {
+      if (SET.installState().canPrompt) { if (await SET.promptInstall()) this.toast('Kuruldu! Ana ekrandaki simgeden açabilirsin.', 3500); return this.renderToday(); }
+      this.closeToday(); this.openSheet('set');
+    };
+    if ($('tdInstX')) $('tdInstX').onclick = () => { s.instLater = Date.now(); g.save(); this.renderToday(); };
     $('tdBday').onchange = (e) => {
       const v = e.target.value;
       if (!v) delete s.bday; else { const [, mm, dd] = v.split('-'); s.bday = `${+mm}-${+dd}`; this.toast('Not aldım. O gün köşen süslenecek 🎈', 2400); }
@@ -1101,10 +1115,12 @@ export class UI {
       <ol class="set-steps"><li><b>Safari</b> ile aç (başka tarayıcıda olmaz)</li><li>Alttaki <b>Paylaş</b> düğmesine dokun <span class="ios-share">⬆</span></li><li><b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b></li><li>Ana ekrandaki simgeden aç, buradan bildirimi aç</li></ol>`;
     else if (ins.android) inst = '<ol class="set-steps"><li>Tarayıcı menüsünü aç (sağ üstte <b>⋮</b>)</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b> seçeneğine dokun</li></ol>';
     else inst = '<p class="sub">Adres çubuğunun sağındaki <b>yükle</b> simgesine (⊕) tıkla ya da tarayıcı menüsünden <b>Uygulamayı yükle</b> seçeneğini seç.</p>';
-    return `<h4>📲 Uygulama olarak kur</h4>${inst}
-      <h4>🔔 Kilit ekranı ve pil</h4>
-      <label class="set-row"><input type="checkbox" id="setNotify" ${notifOn ? 'checked' : ''}><span><b>Kalan süreyi kilit ekranında göster</b><small>Sayaç çalışırken bildirim dakikada bir güncellenir: "18 dk kaldı · 14:25'te bitiyor". Tur bitince titreşimle haber verir.</small></span></label>
+    return `<h4>📲 Ana ekrana ekle</h4>${inst}
+      <h4>🔋 Pil ve ısınma</h4>
+      <label class="set-row"><input type="checkbox" id="setEco" ${!P || P.prefs.eco !== false ? 'checked' : ''}><span><b>Pil dostu çizim</b><small>Eşyalar bir kez çizilir, yalnızca pencere, akvaryum ve kedi hareket eder. Telefon serin kalır. Kapatırsan yapraklar ve ışıklar da kıpırdar.</small></span></label>
       <label class="set-row"><input type="checkbox" id="setAutoDark" ${!P || P.prefs.auto ? 'checked' : ''}><span><b>İzlerken ekranı kendiliğinden karart</b><small>Pencereyi izlerken 3 dk dokunmazsan siyah saat ekranına geçer; oda çizilmez, pil çok az gider.</small></span></label>
+      <h4>🔔 Kilit ekranı</h4>
+      <label class="set-row"><input type="checkbox" id="setNotify" ${notifOn ? 'checked' : ''}><span><b>Kalan süreyi kilit ekranında göster</b><small>Sayaç çalışırken bildirim dakikada bir güncellenir: "18 dk kaldı · 14:25'te bitiyor". Tur bitince titreşimle haber verir.</small></span></label>
       <p class="sub">💡 Telefonu kilitleyip çalışırken radyo ya da ortam sesi açıksa tur sonu tam zamanında haber verilir. Ses kapalıysa telefon uygulamayı uyutabilir; bildirim birkaç dakika gecikebilir ama döndüğünde süre hep doğrudur.</p>
       <h4>💾 Yedek</h4>
       <p class="sub">Tüm verin (seri, notlar, işler, oda, tahta, fotoğraf) yalnızca bu cihazda duruyor. Ara sıra yedek al; telefon değiştirirken de bununla taşırsın.${s.lastBackup ? ' Son yedek: <b>' + new Date(s.lastBackup).toLocaleDateString('tr-TR') + '</b>' : ''}</p>
@@ -1116,12 +1132,17 @@ export class UI {
       <h4>❓ Yardım</h4>
       <button class="big-btn sm ghost" id="setTour">👋 Kullanım turunu yeniden göster</button>`;
   }
+  renderSettings() {
+    $('sheetBody').innerHTML = `<h3>Ayarlar</h3>${this.settingsHtml()}`;
+    this.bindSettings();
+  }
   bindSettings() {
     const $ = (id) => document.getElementById(id), g = this.game, P = this.a.power;
-    if ($('setInstall')) $('setInstall').onclick = async () => { const ok = await SET.promptInstall(); if (ok) this.toast('Kuruldu! Ana ekrandaki simgeden açabilirsin.', 3500); this.renderEdit(); };
+    if ($('setInstall')) $('setInstall').onclick = async () => { const ok = await SET.promptInstall(); if (ok) this.toast('Kuruldu! Ana ekrandaki simgeden açabilirsin.', 3500); this.renderSettings(); };
+    $('setEco').onchange = (e) => { P.prefs.eco = e.target.checked; g.save(); this.toast(e.target.checked ? 'Pil dostu çizim açık: cihaz daha serin kalır.' : 'Her şey canlı: yapraklar da sallanır, pil daha çok gider.', 3200); };
     $('setNotify').onchange = async (e) => { const ok = await P.enableNotify(e.target.checked); e.target.checked = ok; if (ok) this.toast('Tamam! Sayaç çalışırken kilit ekranında kalan süre görünecek.', 3500); };
     $('setAutoDark').onchange = (e) => { P.prefs.auto = e.target.checked; g.save(); };
-    $('setBackup').onclick = () => { SET.exportBackup(g); this.toast('Yedek indirildi 💾 Güvenli bir yere (Drive, e-posta) koy.', 3500); this.renderEdit(); };
+    $('setBackup').onclick = () => { SET.exportBackup(g); this.toast('Yedek indirildi 💾 Güvenli bir yere (Drive, e-posta) koy.', 3500); this.renderSettings(); };
     $('setRestore').onclick = () => $('setFile').click();
     $('setFile').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = '';
@@ -1179,16 +1200,11 @@ export class UI {
         ${this.unlocked('coats') ? `<h4>Kedinin rengi</h4><div class="swatches">${Object.entries(CAT_COATS).map(([k, c]) => `<button data-coat="${k}" class="${(D.catCoat || 'tabby') === k ? 'on' : ''}" style="background:linear-gradient(135deg, ${c[1]} 0 55%, ${c[3]} 55%)"><span>${c[0]}</span></button>`).join('')}</div>` : ''}
         ${this.unlocked('collar') ? `<h4>Tasma</h4><div class="swatches">${COLLARS.map((c, i) => `<button data-collar="${i}" class="${D.collar === i ? 'on' : ''}" style="background:${c}"></button>`).join('')}<button data-collar="-1" class="${D.collar == null ? 'on' : ''}"><span>Yok</span></button></div>` : ''}
         ${this.unlocked('moon') ? `<div class="toggles"><button class="tg ${D.moon ? 'on' : ''}" data-moon="1"><span>🌕</span>Ay lambası</button></div>` : ''}
-        ${this.unlocked('stars') || this.unlocked('terrazzo') ? '<p class="sub">Yıldızlı duvar ve terrazzo zemin: Düzenle → Oda sekmesinde.</p>' : ''}`;
-    } else if (tab === 'set') {
-      body = this.settingsHtml();
-    } else {
-      body = `<p class="sub">Pencere manzaran ve şehir.</p><button class="big-btn" id="goCity">🏙 Şehir ve manzara seç</button>`;
+        ${this.unlocked('stars') || this.unlocked('terrazzo') ? '<p class="sub">Yıldızlı duvar ve terrazzo zemin: Oda sekmesinde.</p>' : ''}`;
     }
-    $('sheetBody').innerHTML = `<h3>Düzenle</h3>
-      <div class="tabs">${[['desk', 'Masa'], ['room', 'Oda'], ['rew', '🏆 Ödüller'], ['win', 'Pencere'], ['set', '⚙ Ayarlar']].map(([k, n]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
-    $('sheetBody').querySelectorAll('[data-et]').forEach((b) => (b.onclick = () => { this.editTab = b.dataset.et; this.renderEdit(); }));
-    if (tab === 'set') { this.bindSettings(); return; }
+    $('sheetBody').innerHTML = `<h3>Odam</h3>
+      <div class="tabs">${[['desk', '🖥 Masa'], ['room', '🎨 Oda'], ['win', '🏙 Manzara'], ['rew', '🏆 Ödüller']].map(([k, n]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`;
+    $('sheetBody').querySelectorAll('[data-et]').forEach((b) => (b.onclick = () => { if (b.dataset.et === 'win') return this.openSheet('city'); this.editTab = b.dataset.et; this.renderEdit(); }));
     $('sheetBody').querySelectorAll('[data-it]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.it;
       const on = it[k] !== false && (it[k] || k === 'board');
@@ -1216,7 +1232,6 @@ export class UI {
     on('addNote', () => { this.closeSheet(); this.a.newNote(); });
     on('clrNotes', () => { if (confirm('Tüm post-it notlar kaldırılsın mı?')) { s.postits = []; this.game.save(); this.renderEdit(); } });
     on('goRoomShop', () => { this.shopTab = 'room'; this.openSheet('shop'); });
-    on('goCity', () => this.openSheet('city'));
   }
 
   // ---------- Bildirimler ----------

@@ -65,7 +65,8 @@ export class Sound {
     lp.type = 'lowpass';
     lp.frequency.value = 380;
     const g = ctx.createGain();
-    g.gain.value = 0.18;
+    g.gain.value = 0;
+    this.hum = g;
     src.connect(lp).connect(g).connect(this.sfx);
     src.start();
     this.initOutside();
@@ -130,6 +131,7 @@ export class Sound {
   }
 
   bird(winter) {
+    this.touch();
     const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
     const kind = Math.random();
     const base = winter ? 3800 + Math.random() * 800 : 2400 + Math.random() * 2600;
@@ -156,6 +158,7 @@ export class Sound {
   }
 
   cricket() {
+    this.touch();
     const ctx = this.ctx, t0 = ctx.currentTime + 0.02;
     const f = 4200 + Math.random() * 700, vol = 0.006 + Math.random() * 0.006;
     for (let i = 0; i < 3 + ((Math.random() * 2) | 0); i++) {
@@ -174,6 +177,7 @@ export class Sound {
 
   thunder() {
     if (!this.ctx) return;
+    this.touch();
     const ctx = this.ctx, t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -192,6 +196,7 @@ export class Sound {
 
   creak() {
     if (!this.ctx) return;
+    this.touch();
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
     o.type = 'sawtooth';
@@ -208,7 +213,22 @@ export class Sound {
     o.stop(t + 0.45);
   }
 
-  resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  resume() { this.touch(); }
+  // her ses çalmadan önce çağrılır: motor uyuyorsa uyandırır
+  touch() {
+    this.used = performance.now();
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  }
+  // ses gerekmiyorsa birkaç saniye sonra motoru uyut
+  idle(need) {
+    if (!this.ctx) return;
+    if (need) { if (this.ctx.state === 'suspended') this.touch(); return; }
+    if (this.ctx.state === 'running' && performance.now() - (this.used || 0) > 6000) this.ctx.suspend().catch(() => {});
+  }
+  // akvaryum motorunun uğultusu yalnızca akvaryuma yaklaşınca duyulsun
+  setHum(on) {
+    if (this.hum && this._hum !== on) { this._hum = on; this.hum.gain.setTargetAtTime(on ? 0.18 : 0, this.ctx.currentTime, 0.6); }
+  }
   setSfx(on) {
     this.sfxOn = on;
     if (this.ctx) this.sfx.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.2);
@@ -223,6 +243,7 @@ export class Sound {
 
   tone(type, f0, f1, dur, peak, dest = this.sfx) {
     if (!this.ctx) return;
+    this.touch();
     const t = this.ctx.currentTime;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type;
@@ -242,6 +263,7 @@ export class Sound {
 
   chime(vol = 1, note) {
     if (!this.ctx) return;
+    this.touch();
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
     const f = note || scale[(Math.random() * scale.length) | 0];
     const t = this.ctx.currentTime;
@@ -259,6 +281,7 @@ export class Sound {
 
   purr() {
     if (!this.ctx) return;
+    this.touch();
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -282,6 +305,7 @@ export class Sound {
 
   page() {
     if (!this.ctx) return;
+    this.touch();
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;

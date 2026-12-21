@@ -1,5 +1,5 @@
 // Ağ öncelikli önbellek: çevrimdışıyken son sürüm açılır.
-const CACHE = 'pervazda-v6';
+const CACHE = 'pervazda-v7';
 // İlk ziyarette tüm dosyaları önbelleğe al: internet olmadan da açılsın.
 const FILES = ["./","index.html","manifest.webmanifest","icon.svg","icon-180.png","icon-192.png","icon-512.png","css/style.css","js/ambience.js","js/audio.js","js/books.js","js/data.js","js/decor.js","js/fish.js","js/focus.js","js/game.js","js/games.js","js/main.js","js/music.js","js/netradio.js","js/power.js","js/quotes.js","js/room.js","js/scenes.js","js/seasonal.js","js/settings.js","js/tank.js","js/tour.js","js/ui.js","js/util.js","js/weather.js"];
 self.addEventListener('install', (e) => {

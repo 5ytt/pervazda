@@ -19,7 +19,7 @@ import { clamp, lerp, TAU } from './util.js';
 
 const F = ROOM.FLOOR;
 const canvas = document.getElementById('scene');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false });
 const room = new Room();
 const tank = new Tank();
 const ui = new UI();
@@ -33,6 +33,7 @@ let netUrl = '', netState = 'idle', netQueue = [], netFails = 0;
 const sleepT = { end: 0 };
 const game = new Game(tank, ui, snd);
 const params = new URLSearchParams(location.search);
+const eco = () => !(game.s.power && game.s.power.eco === false);
 const wx = new Weather();
 
 const returning = game.load();
@@ -41,9 +42,10 @@ tank.layout(S().stage, S().water.L);
 
 let W = 0, H = 0, dpr = 1;
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth;
   H = window.innerHeight;
+  // çok büyük ekranlarda (tablet, 4K) piksel sayısını sınırla: ısınmanın önemli kaynağı
+  dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3.2e6 / (W * H))));
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
 }
@@ -53,6 +55,8 @@ resize();
 // ---------- Kamera ----------
 let view = 'room';
 let roomX = 1110, tankX = null;
+// base: sahnenin kendi kamerası, cam: parmakla yakınlaştırma eklenmiş hâli
+const base = { x: ROOM.CX, y: 500, s: 0.5 };
 const cam = { x: ROOM.CX, y: 500, s: 0.5 };
 const zenOn = () => document.body.classList.contains('zen');
 
@@ -161,7 +165,7 @@ const focus = new Focus(game, (msg) => {
   if (power) power.completed(msg, focus.st.phase === 'work' ? 'break' : 'work');
   // yeni ödül açıldı mı?
   const s = S(), seen = s.rewardsSeen || (s.rewardsSeen = []), tot = (s.focus && s.focus.total) || 0;
-  for (const rw of REWARDS) if (tot >= rw.min && !seen.includes(rw.id)) { seen.push(rw.id); setTimeout(() => ui.banner('Yeni ödül', rw.ico + ' ' + rw.name, rw.desc + ' Düzenle → Ödüller'), 1500); }
+  for (const rw of REWARDS) if (tot >= rw.min && !seen.includes(rw.id)) { seen.push(rw.id); setTimeout(() => ui.banner('Yeni ödül', rw.ico + ' ' + rw.name, rw.desc + ' Odam → Ödüller'), 1500); }
 });
 const actions = {
   focus,
@@ -359,7 +363,7 @@ document.getElementById('photoIn').addEventListener('change', (e) => {
   if (!f) return;
   const url = URL.createObjectURL(f), im = new Image();
   im.onload = () => {
-    const max = 260, k = Math.min(1, max / Math.max(im.width, im.height));
+    const max = 900, k = Math.min(1, max / Math.max(im.width, im.height));
     const cv = document.createElement('canvas');
     cv.width = Math.round(im.width * k);
     cv.height = Math.round(im.height * k);
@@ -534,10 +538,72 @@ netAudio.addEventListener('error', () => {
 
 // ---------- Dokunma ----------
 let down = null;
+// İki parmakla geçici yakınlaştırma: parmaklar kalkınca kendiliğinden eski hâline döner.
+const ZOOM_MAX = 5;
+const zoom = { k: 1, x: 0, y: 0, hold: false, idle: 0, a: null };
+const fingers = new Map();
+const zoomClamp = () => {
+  zoom.x = clamp(zoom.x, W * (1 - zoom.k), 0);
+  zoom.y = clamp(zoom.y, H * (1 - zoom.k), 0);
+};
+function zoomGrab() {
+  // o an ekrandaki parmaklara göre tutma noktasını yenile
+  const p = [...fingers.values()];
+  if (!p.length) { zoom.a = null; zoom.hold = false; return; }
+  const mx = p.reduce((a, q) => a + q.x, 0) / p.length, my = p.reduce((a, q) => a + q.y, 0) / p.length;
+  const d = p.length > 1 ? Math.max(20, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)) : 0;
+  zoom.a = { d, k: zoom.k, cx: (mx - zoom.x) / zoom.k, cy: (my - zoom.y) / zoom.k };
+}
+function zoomMove() {
+  const p = [...fingers.values()], a = zoom.a;
+  if (!a || !p.length) return;
+  const mx = p.reduce((s, q) => s + q.x, 0) / p.length, my = p.reduce((s, q) => s + q.y, 0) / p.length;
+  if (a.d && p.length > 1) zoom.k = clamp((a.k * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)) / a.d, 1, ZOOM_MAX);
+  zoom.x = mx - a.cx * zoom.k;
+  zoom.y = my - a.cy * zoom.k;
+  zoomClamp();
+}
+// Bir eşyaya kendiliğinden yaklaş, birkaç saniye sonra geri dön (ör. masadaki fotoğraf)
+function lookAt(id) {
+  const r = room.regions.find((q) => q.id === id);
+  if (!r) return;
+  const a = toScreen(r.x, r.y), b = toScreen(r.x + r.w, r.y + r.h);
+  const k = clamp(Math.min((W * 0.8) / (b.x - a.x), (H * 0.8) / (b.y - a.y)), 1, 8);
+  zoom.aim = { k, x: W / 2 - ((a.x + b.x) / 2) * k, y: H / 2 - ((a.y + b.y) / 2) * k };
+  zoom.idle = performance.now() + 5000;
+}
+function zoomStart() {
+  zoom.aim = null;
+  if (down) {
+    if (down.note) down.note.lift = false;
+    if (down.tool) game.pointer(0, 0, false);
+    down = null;
+  }
+  zoom.hold = true;
+  zoomGrab();
+}
+// bilgisayarda: fare tekerleği ya da dokunmatik yüzeyde iki parmak
+canvas.addEventListener('wheel', (e) => {
+  if (document.body.classList.contains('intro')) return;
+  e.preventDefault();
+  const cx = (e.clientX - zoom.x) / zoom.k, cy = (e.clientY - zoom.y) / zoom.k;
+  zoom.k = clamp(zoom.k * Math.exp(-clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0025)), 1, ZOOM_MAX);
+  zoom.x = e.clientX - cx * zoom.k;
+  zoom.y = e.clientY - cy * zoom.k;
+  zoomClamp();
+  zoom.idle = performance.now() + 1400;
+}, { passive: false });
+
 canvas.addEventListener('pointerdown', (e) => {
   if (document.body.classList.contains('intro')) return;
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   pokeZen();
+  if (e.pointerType !== 'mouse') {
+    if (e.isPrimary) fingers.clear(); // kaybolmuş parmak kalmasın
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size > 1 || zoom.hold) return zoomStart();
+  }
+  if (zoom.k > 1.001) { zoom.aim = null; zoom.idle = 0; return; } // yakınken dokunmak uzaklaştırır
   const w = toWorld(e.clientX, e.clientY);
   down = { sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: false, tool: false };
   if (view === 'room' || view === 'desk') {
@@ -550,6 +616,8 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 canvas.addEventListener('pointermove', (e) => {
+  const fg = fingers.get(e.pointerId);
+  if (fg) { fg.x = e.clientX; fg.y = e.clientY; if (zoom.hold) return zoomMove(); }
   if (!down) return;
   const dx = e.clientX - down.lx;
   down.lx = e.clientX;
@@ -569,7 +637,15 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 const up = (e) => {
+  fingers.delete(e.pointerId);
+  if (zoom.hold) return zoomGrab();
   if (!down) return;
+  if (e.type === 'pointercancel') { // sistem hareketi böldü: dokunma sayma
+    if (down.note) down.note.lift = false;
+    if (down.tool) game.pointer(0, 0, false);
+    down = null;
+    return;
+  }
   if (down.note) {
     const p = down.note;
     if (down.moved) { p.lift = false; p.r = (Math.random() - 0.5) * 0.16; snd.click(); game.save(); }
@@ -607,7 +683,7 @@ function tap(x, y) {
     if (id === 'board') return actions.openBoard();
     if (id === 'games' || id === 'dice' || id.startsWith('game:')) { snd.page(); return setView('shelf'); }
     if (DESK_IDS.includes(id) || id.startsWith('drawer:')) { snd.click(); return setView('desk'); }
-    if (id === 'radio') return ui.openSheet('radio');
+    if (id === 'radio') { ui.radioTab = s.radio.src === 'net' ? 'net' : 'local'; return ui.openSheet('radio'); }
     if (id.startsWith('book:') || id === 'shelf') { snd.page(); return setView('shelf'); }
     if (id === 'window' && !s.room.curtainOpen) return toggleCurtain(s);
     if (id === 'window') {
@@ -662,7 +738,7 @@ function tap(x, y) {
       game.save();
       return ui.toast(`⏰ ${C[(i + 1) % C.length][1]}`, 1800);
     }
-    if (id === 'frame') { snd.click(); return actions.pickPhoto(); }
+    if (id === 'frame') { snd.click(); return room.photoImg ? lookAt('frame') : actions.pickPhoto(); }
     if (id && id.startsWith('drawer:')) {
       const i = +id.slice(7), d = s.desk;
       const was = d.drawer === i;
@@ -688,7 +764,7 @@ function tap(x, y) {
     if (id && id.startsWith('game:')) { snd.click(); return ui.openGames(id.slice(5)); }
     if (id === 'dice') { snd.plop(); room.rollDice().then(([a, b]) => { snd.click(); ui.toast(`🎲 ${a} + ${b} = ${a + b}${a === b ? ' · çift geldi!' : ''}`, 2200); }); return; }
     if (id && id.startsWith('book:')) return ui.openBook(+id.slice(5));
-    if (id === 'radio') return ui.openSheet('radio');
+    if (id === 'radio') { ui.radioTab = s.radio.src === 'net' ? 'net' : 'local'; return ui.openSheet('radio'); }
     snd.click();
     return setView('room');
   }
@@ -801,7 +877,7 @@ startBtn.onclick = () => {
   }
   if (!returning) {
     setTimeout(() => ui.banner('Hoş geldin', 'Çalışma Köşen', 'Odaklan, not al, müziğini aç. Pencereden dünya akıp gitsin.'), 500);
-    setTimeout(() => game.hint('start', 'Alttaki menüden Odak, Takvim, Radyo ve Not\'a ulaşırsın. Masaya dokun: yaklaş. Odada sağa sola kaydırarak kitaplığa ve akvaryuma bakabilirsin.'), 4500);
+    setTimeout(() => game.hint('start', 'Alttaki menüden Odak, Takvim, Sesler ve Not\'a ulaşırsın. İki parmakla yakınlaştırıp bakabilirsin. Masaya dokun: yaklaş. Odada sağa sola kaydırarak kitaplığa ve akvaryuma bakabilirsin.'), 4500);
   }
 };
 
@@ -823,8 +899,16 @@ document.addEventListener('visibilitychange', () => {
   // müzik arka planda da çalsın: yalnızca radyo ve ortam sesi kapalıysa sustur
   const keep = S().radio.on || Object.values(S().mix || {}).some((v) => v > 0);
   if (document.hidden) { game.save(); if (!keep && snd.ctx) snd.ctx.suspend(); }
-  else if (snd.ctx) snd.ctx.resume();
+  else snd.touch();
 });
+// Hiç ses yokken ses motorunu uyut: açık kalan motor telefonun ses donanımını sürekli çalıştırır.
+setInterval(() => {
+  const s = S(), ti = timeInfo();
+  snd.setHum(view === 'tank');
+  const need = (s.radio.on && s.radio.src !== 'net') || Object.values(s.mix || {}).some((v) => v > 0)
+    || (!document.hidden && (s.room.windowOpen || ti.rain > 0.1 || (view === 'tank' && s.sfx)));
+  snd.idle(need);
+}, 1500);
 window.addEventListener('pagehide', () => game.save());
 
 // ---------- Oda eşyası küçük resimleri ----------
@@ -873,7 +957,7 @@ function roomThumb(c, key, it, w, h) {
   c.scale(sc, sc);
   const env = { t: 0, night: 0, hour: 12, tankTop: 300, s: { room: { objs: {}, style: S().room.style, lampOn: false }, equip: { on: {} } }, date: new Date() };
   const saved = room.regions, savedCat = room.catPos;
-  ({ frames: () => room.drawFrames(c, env), wallshelf: () => room.drawWallShelf(c, env), pouf: () => room.drawPouf(c, env), pendant: () => room.drawPendant(c, env), macrame: () => room.drawMacrame(c, env), candles: () => room.drawCandles(c, env, false), armchair: () => room.drawArmchair(c, env), floorlamp: () => room.drawLamp(c, env), monstera: () => room.drawMonstera(c, env), painting: () => room.drawPainting(c, env), fairy: () => room.drawFairy(c, env, false), cat: () => room.drawCat(c, { ...env, focus: null }, null) })[key]();
+  ({ frames: () => room.drawFrames(c, env), wallshelf: () => room.drawWallShelf(c, env), pouf: () => room.drawPouf(c, env), pendant: () => room.drawPendant(c, env), macrame: () => room.drawMacrame(c, env), candles: () => { room.drawCandles(c, env, false); room.drawFlames(c, env); }, armchair: () => room.drawArmchair(c, env), floorlamp: () => room.drawLamp(c, env), monstera: () => room.drawMonstera(c, env), painting: () => room.drawPainting(c, env), fairy: () => room.drawFairy(c, env, false), cat: () => room.drawCat(c, { ...env, focus: null }, null) })[key]();
   room.regions = saved;
   room.catPos = savedCat;
 }
@@ -983,90 +1067,254 @@ function drawBucket(c, x, y, fill, floor) {
 }
 
 // ---------- Döngü ----------
-let last = performance.now(), t = 0, uiT = 0, tNow = 0;
+let last = performance.now(), t = 0, tNow = 0;
 // ---------- Pil dostu kare hızı ----------
-// Dokunurken ve kamera kayarken akıcı (60), sakin anlarda 30, pencere izlerken sade ekranda 15 kare.
-let lastInput = performance.now();
-for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) window.addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
+// Telefon ısınmasın diye: kamera kayarken 60, dokunmanın hemen ardından 30, akvaryuma bakarken 24,
+// oda sakinken 15 kare. Panel açıkken oda neredeyse, tam ekran pencere açıkken tamamen durur.
+let lastInput = performance.now(), pendT = 0, pendR = 0, sceneDirty = true;
+const covers = document.getElementsByClassName('ov open');
+const sheetWrap = document.getElementById('sheetWrap');
+for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'keydown', 'resize']) window.addEventListener(ev, (e) => {
+  if (ev === 'pointermove' && !e.buttons) return; // fareyi gezdirmek dokunma sayılmaz
+  lastInput = performance.now();
+  sceneDirty = true;
+  if (pendT) { clearTimeout(pendT); pendT = 0; pendR = requestAnimationFrame(frame); }
+}, { passive: true, capture: true });
+
+const camMoving = (tg) => Math.abs(tg.x - base.x) * base.s > 0.4 || Math.abs(tg.y - base.y) * base.s > 0.4 || Math.abs(tg.s - base.s) / tg.s > 0.0008;
+const zooming = () => zoom.hold || zoom.k > 1.001 || !!zoom.aim;
+const isCovered = () => covers.length > 0 && !game.trans;
 function frameBudget(now) {
-  const tg = camTarget(), moving = Math.abs(tg.x - cam.x) > 0.5 || Math.abs(tg.y - cam.y) > 0.5 || Math.abs(tg.s - cam.s) / tg.s > 0.002;
-  if (moving || now - lastInput < 2500 || game.trans) return 0;
-  if (document.body.classList.contains('whdim')) return 1000 / 15;
-  return 1000 / 30;
+  const recent = now - lastInput < 600;
+  if (isCovered()) return recent ? 100 : 500;
+  if (camMoving(camTarget()) || game.trans) return 1000 / 60;
+  if (zooming()) return zoom.hold && now - lastInput > 150 ? 1000 / 30 : 1000 / 60;
+  if (down && down.moved) return 1000 / 60;
+  if (sheetWrap.classList.contains('open')) return recent ? 1000 / 20 : 1000 / 8;
+  if (recent || !eco()) return 1000 / 30;
+  if (document.body.classList.contains('whdim')) return 1000 / 10;
+  if (view === 'tank') return ui.toolsOpen ? 1000 / 30 : 1000 / 24;
+  return 1000 / 15;
 }
-let looping = true;
-function resumeLoop() { if (looping) return; looping = true; last = performance.now(); requestAnimationFrame(frame); }
+function schedule() {
+  if (pendR || pendT) return;
+  const wait = frameBudget(performance.now()) - (performance.now() - last) - 6;
+  // uzun aralıkta ekranı 60-120 kez uyandırmak yerine zamanlayıcıyla bekle
+  if (wait > 12) pendT = setTimeout(() => { pendT = 0; pendR = requestAnimationFrame(frame); }, wait);
+  else pendR = requestAnimationFrame(frame);
+}
+
+// ---------- Durağan katmanlar ----------
+// Duvar, zemin ve eşyalar bir kez çizilip saklanır; her karede yalnızca hareketli yerler yenilenir.
+const LY = { key: '', bkey: '', regB: [], regM: [], covered: false };
+const STILL_T = 7; // durağan eşyaların donmuş zamanı (yapraklar vb.)
+function layer(n) {
+  let c = LY[n];
+  if (!c) { c = LY[n] = document.createElement('canvas'); c.g = c.getContext('2d'); }
+  if (c.width !== canvas.width || c.height !== canvas.height) { c.width = canvas.width; c.height = canvas.height; }
+  return c;
+}
+const camTf = (g) => g.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
+function onScreen(x, y, w, h) {
+  const a = toScreen(x, y), b = toScreen(x + w, y + h);
+  return b.x > 0 && b.y > 0 && a.x < W && a.y < H;
+}
+const winBox = () => { const L = LAYOUT.WIN; return [L.x - 70, L.y - 60, L.w + 140, L.h + 190]; };
+const tankBox = () => { const T = tank.T; return [T.x - 60, T.y - 90, T.w + 120, T.h + 130]; };
+function clear(c) {
+  c.g.setTransform(1, 0, 0, 1, 0, 0);
+  c.g.globalAlpha = 1;
+  c.g.globalCompositeOperation = 'source-over';
+  c.g.clearRect(0, 0, c.width, c.height);
+  camTf(c.g);
+}
+// Gerekirse katmanları yeniler; yenilendiyse true döner.
+function buildLayers(env, envS) {
+  const s = env.s, camKey = [canvas.width, canvas.height, cam.x, cam.y, cam.s].join();
+  // masadaki saat ve sayaç saniyede bir değişir; masa görünmüyorsa seyrek yenile
+  const beat = Math.floor(Date.now() / (view === 'tank' || view === 'window' ? 5000 : 1000));
+  const key = [camKey, beat, env.watch, view].join('|');
+  if (key === LY.key) return false;
+  const bkey = camKey + JSON.stringify([s.design, s.room, env.wall, Math.round(env.night * 40)]);
+  if (bkey !== LY.bkey && !env.watch) {
+    const c = layer('back');
+    clear(c);
+    room.regions = [];
+    room.drawBase(c.g, envS);
+    LY.regB = room.regions;
+    LY.bkey = bkey;
+  }
+  const m = layer('mid');
+  clear(m);
+  room.regions = [];
+  room.drawMid(m.g, envS);
+  tank.drawStand(m.g, envS);
+  LY.regM = room.regions;
+  const l = layer('light');
+  clear(l);
+  room.drawLights(l.g, envS);
+  tank.drawLights(l.g, envS);
+  LY.key = key;
+  return true;
+}
+const blit = (c, op) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (op) ctx.globalCompositeOperation = op;
+  ctx.drawImage(c, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  camTf(ctx);
+};
+// yalnızca hareketli kutuları kapsayan kırpma (cihaz pikseline oturtulur, dikiş izi kalmaz)
+function clipLive() {
+  const boxes = [winBox(), tankBox()];
+  if (S().room.objs.cat) boxes.push([LAYOUT.CAT_X - 100, F - 130, 210, 210]);
+  if (room.steam) boxes.push([room.steam.x - 30, room.steam.top - 140, 60, 100]);
+  if (room.notes.length) boxes.push([LAYOUT.SHELF_X + 10, 250, 120, 220]);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.beginPath();
+  for (const [x, y, w, h] of boxes) {
+    const a = toScreen(x, y), b = toScreen(x + w, y + h);
+    const x0 = Math.floor(clamp(a.x, 0, W) * dpr), y0 = Math.floor(clamp(a.y, 0, H) * dpr), x1 = Math.ceil(clamp(b.x, 0, W) * dpr), y1 = Math.ceil(clamp(b.y, 0, H) * dpr);
+    if (x1 > x0 && y1 > y0) ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  }
+  ctx.clip();
+}
+
+let looping = true, nextUi = 0;
+function resumeLoop() { if (looping) return; looping = true; last = performance.now(); sceneDirty = true; LY.key = ''; if (!pendR && !pendT) pendR = requestAnimationFrame(frame); }
 function frame(now) {
+  pendR = 0;
   if (power && power.on) { looping = false; return; } // karanlık ekranda çizim tamamen durur
-  const budget = frameBudget(now);
-  if (budget && now - last < budget - 2) { requestAnimationFrame(frame); return; }
-  const dt = Math.min(0.05, (now - last) / 1000);
+  if (now - last < frameBudget(now) - 5) return schedule();
+  const el = clamp((now - last) / 1000, 0, 1);
   last = now;
-  t += dt;
+  t += el;
   tNow = t;
   const s = S();
   const ti = timeInfo();
   const { d, h, night } = ti;
-  if (ti.storm && Math.random() < dt / 22) { flash = 1; setTimeout(() => snd.thunder(), 700 + Math.random() * 1500); }
-  flash = Math.max(0, flash - dt * 2.2);
-  snd.outsideTick(dt, { open: !!S().room.windowOpen, rain: ti.rain, snow: ti.snow || 0, storm: ti.storm || 0, cloud: ti.cloud, night, winter: ti.winter || 0 });
+  if (ti.storm && Math.random() < el / 22) { flash = 1; setTimeout(() => snd.thunder(), 700 + Math.random() * 1500); }
+  flash = Math.max(0, flash - el * 2.2);
+  snd.outsideTick(el, { open: !!S().room.windowOpen, rain: ti.rain, snow: ti.snow || 0, storm: ti.storm || 0, cloud: ti.cloud, night, winter: ti.winter || 0 });
   const env = {
-    t, night, hour: h, date: d, s, rain: ti.rain, snow: ti.snow, winter: ti.winter, windowOpen: !!s.room.windowOpen, cloud: ti.cloud, storm: ti.storm, flash: flash > 0.6 ? 1 : flash,
+    t, dt: el, night, hour: h, date: d, s, rain: ti.rain, snow: ti.snow, winter: ti.winter, windowOpen: !!s.room.windowOpen, cloud: ti.cloud, storm: ti.storm, flash: flash > 0.6 ? 1 : flash,
     radioOn: !!s.radio.on, radioCh: s.radio.ch, radioVol: s.radio.vol,
     view: wx.city(s).view, recipe: wx.city(s).recipe, seed: cityHash(wx.city(s).id), fog: ti.fog || 0, wind: ti.wind || 0,
     shelfView: view === 'shelf', focus: focus.info(), tankTop: tank.T.y, tankR: tank.T.x + tank.T.w, heating: game.heating, wall: ROOMITEMS[s.room.style.wall].color,
   };
-  tank.layout(s.stage, s.water.L);
   focus.tick();
-  game.update(dt, env);
-  if (zenOn()) game.tally('zenSec', dt);
-  if (s.radio.on) game.tally('radioSec', dt);
-  tank.layout(s.stage, s.water.L);
-  tank.update(dt, env);
-  room.update(dt, env);
+  // seyrek karede zaman geri kalmasın: benzetimi küçük adımlara böl
+  const steps = Math.max(1, Math.ceil(el / 0.05)), dt = el / steps;
+  for (let i = 0; i < steps; i++) {
+    tank.layout(s.stage, s.water.L);
+    game.update(dt, env);
+    tank.layout(s.stage, s.water.L);
+    tank.update(dt, env);
+    room.update(dt, env);
+  }
+  if (zenOn()) game.tally('zenSec', el);
+  if (s.radio.on) game.tally('radioSec', el);
 
-  const tg = camTarget();
-  env.watch = view === 'window' && Math.abs(cam.s - tg.s) / tg.s < 0.04;
-  const k = 1 - Math.exp(-dt * 5);
-  cam.x += (tg.x - cam.x) * k;
-  cam.y += (tg.y - cam.y) * k;
-  cam.s += (tg.s - cam.s) * k;
-  if (zenOn()) cam.x += Math.sin(t * 0.05) * 0.05;
+  // kamera: hedefe yumuşak yaklaş, çok yaklaşınca tam otur
+  const tg = camTarget(), k = 1 - Math.exp(-Math.min(el, 0.05) * 5);
+  if (camMoving(tg)) {
+    base.x += (tg.x - base.x) * k;
+    base.y += (tg.y - base.y) * k;
+    base.s += (tg.s - base.s) * k;
+  } else Object.assign(base, tg);
+  env.watch = view === 'window' && Math.abs(base.s - tg.s) / tg.s < 0.04;
+  if (zoom.aim) {
+    const q = 1 - Math.exp(-Math.min(el, 0.05) * 7), a = zoom.aim;
+    if (now > zoom.idle) zoom.aim = null;
+    else { zoom.k += (a.k - zoom.k) * q; zoom.x += (a.x - zoom.x) * q; zoom.y += (a.y - zoom.y) * q; }
+  }
+  // parmaklar kalkınca yakınlaştırma geri döner
+  if (!zoom.hold && zoom.k > 1 && now > zoom.idle) {
+    const b = Math.exp(-Math.min(el, 0.05) * 9);
+    zoom.k = 1 + (zoom.k - 1) * b;
+    zoom.x *= b;
+    zoom.y *= b;
+    zoomClamp();
+    if (zoom.k < 1.004) { zoom.k = 1; zoom.x = zoom.y = 0; sceneDirty = true; }
+  }
+  if (LY.zoomed !== zooming()) { LY.zoomed = zooming(); document.body.classList.toggle('zoomed', LY.zoomed); }
+  cam.s = base.s * zoom.k;
+  cam.x = base.x - (zoom.k * W / 2 + zoom.x - W / 2) / cam.s;
+  cam.y = base.y - (zoom.k * H / 2 + zoom.y - H / 2) / cam.s;
 
-  ctx.setTransform(dpr * cam.s, 0, 0, dpr * cam.s, dpr * (W / 2 - cam.x * cam.s), dpr * (H / 2 - cam.y * cam.s));
+  if (now >= nextUi) { nextUi = now + 480; ui.refresh(); }
+  // tam ekran bir pencere açıkken arkadaki oda olduğu gibi kalır
+  const covered = isCovered();
+  if (covered && LY.covered && !sceneDirty) return schedule();
+  LY.covered = covered;
+  render(env, now, !covered && (camMoving(tg) || zooming() || !!game.trans || !eco() || now - lastInput < 600 || room.busy(env)));
+  sceneDirty = false;
+  schedule();
+}
+
+function render(env, now, live) {
+  const s = env.s, night = env.night;
+  const envS = eco() ? { ...env, t: STILL_T } : env;
+  const seeWin = env.watch || onScreen(...winBox()), seeTank = !env.watch && onScreen(...tankBox());
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
-
-  room.drawBack(ctx, env);
-  tank.drawStand(ctx, env);
-
-  tank.begin(ctx);
-  tank.drawWater(ctx, env);
-  const fish = [...game.fish].sort((a, b) => a.z - b.z);
-  const dD = (dd, glow) => { const p = tank.decorPos(dd); drawDecor(ctx, dd, p.x, p.y, p.k, t, glow ? night : 0, glow); };
-  for (const dd of s.decor) if (dd.z < 0.5) dD(dd, false);
-  for (const f of fish) if (f.z < 0.5 && f.sp.kind !== 'snail') f.draw(ctx, game.k, t, 0);
-  for (const dd of s.decor) if (dd.z >= 0.5) dD(dd, false);
-  for (const f of fish) if (f.z >= 0.5 && f.sp.kind !== 'snail') f.draw(ctx, game.k, t, 0);
-  game.drawItems(ctx, t);
-  tank.drawInteriorFront(ctx, env);
-  for (const dd of s.decor) dD(dd, true);
-  for (const f of fish) if (f.sp.glow || f.jelly) f.draw(ctx, game.k, t, night, true);
-  tank.drawAlgae(ctx, env);
-  for (const f of fish) if (f.sp.kind === 'snail') f.draw(ctx, game.k, t, 0);
-  tank.drawThermo(ctx, env);
-  if (s.medT > 0) {
-    ctx.fillStyle = `rgba(70,150,210,${0.12 * Math.min(1, s.medT / 20)})`;
-    ctx.fillRect(tank.T.x, tank.surfY, tank.T.w, tank.T.h);
+  let clipped = false;
+  if (live) {
+    // hareket var: her şeyi doğrudan çiz
+    LY.key = LY.bkey = '';
+    camTf(ctx);
+    room.regions = [];
+    if (!env.watch) room.drawBase(ctx, envS);
+    if (seeWin) room.drawWindow(ctx, env);
+    room.drawMid(ctx, envS);
+    tank.drawStand(ctx, envS);
+  } else {
+    const fresh = buildLayers(env, envS);
+    if (!fresh && !sceneDirty && !env.flash && !flash && !room.hearts.length && !game.flying.length && !ui.toolsOpen && (view === 'room' || view === 'desk' || view === 'shelf')) {
+      ctx.save();
+      clipLive();
+      clipped = true;
+    }
+    camTf(ctx);
+    room.regions = [...LY.regB];
+    if (!env.watch) blit(LY.back);
+    if (seeWin) room.drawWindow(ctx, env);
+    blit(LY.mid);
+    room.regions.push(...LY.regM);
   }
-  tank.end(ctx);
-  tank.drawGlass(ctx, env);
-  room.drawFront(ctx, env, tank);
-  if (!env.watch) room.drawPostits(ctx, env);
+  room.drawFx(ctx, env);
+
+  if (seeTank) {
+    tank.begin(ctx);
+    tank.drawWater(ctx, env);
+    const fish = [...game.fish].sort((a, b) => a.z - b.z);
+    const dD = (dd, glow) => { const p = tank.decorPos(dd); drawDecor(ctx, dd, p.x, p.y, p.k, t, glow ? night : 0, glow); };
+    for (const dd of s.decor) if (dd.z < 0.5) dD(dd, false);
+    for (const f of fish) if (f.z < 0.5 && f.sp.kind !== 'snail') f.draw(ctx, game.k, t, 0);
+    for (const dd of s.decor) if (dd.z >= 0.5) dD(dd, false);
+    for (const f of fish) if (f.z >= 0.5 && f.sp.kind !== 'snail') f.draw(ctx, game.k, t, 0);
+    game.drawItems(ctx, t);
+    tank.drawInteriorFront(ctx, env);
+    for (const dd of s.decor) dD(dd, true);
+    for (const f of fish) if (f.sp.glow || f.jelly) f.draw(ctx, game.k, t, night, true);
+    tank.drawAlgae(ctx, env);
+    for (const f of fish) if (f.sp.kind === 'snail') f.draw(ctx, game.k, t, 0);
+    tank.drawThermo(ctx, env);
+    if (s.medT > 0) {
+      ctx.fillStyle = `rgba(70,150,210,${0.12 * Math.min(1, s.medT / 20)})`;
+      ctx.fillRect(tank.T.x, tank.surfY, tank.T.w, tank.T.h);
+    }
+    tank.end(ctx);
+    tank.drawGlass(ctx, env);
+  }
+  if (!env.watch) {
+    room.drawFront(ctx, env, tank);
+    room.drawPostits(ctx, env);
+  }
   drawTool(ctx, t);
 
   // gece / kapalı perde karartması (akvaryum içi hariç)
-  const dark = Math.max(0, night * ((s.room.objs.floorlamp && s.room.lampOn) || (s.room.objs.pendant && s.room.pendantOn !== false) || (s.desk && s.desk.lamp) ? 0.5 : 0.62) + (1 - night) * ((s.room.curtainOpen ? 0 : 0.22) + ti.cloud * 0.12) - env.flash * 0.25);
+  const dark = Math.max(0, night * ((s.room.objs.floorlamp && s.room.lampOn) || (s.room.objs.pendant && s.room.pendantOn !== false) || (s.desk && s.desk.lamp) ? 0.5 : 0.62) + (1 - night) * ((s.room.curtainOpen ? 0 : 0.22) + env.cloud * 0.12) - env.flash * 0.25);
   if (dark > 0.01) {
     const a = toWorld(0, 0), b = toWorld(W, H);
     ctx.beginPath();
@@ -1075,8 +1323,12 @@ function frame(now) {
     ctx.fillStyle = `rgba(8,14,32,${dark})`;
     ctx.fill('evenodd');
   }
-  room.drawLights(ctx, env);
-  tank.drawLights(ctx, env);
+  if (live) {
+    room.drawLights(ctx, envS);
+    tank.drawLights(ctx, envS);
+  } else blit(LY.light, 'lighter');
+  room.drawNotes(ctx);
+  if (clipped) ctx.restore();
 
   // ekran katmanı
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1092,12 +1344,8 @@ function frame(now) {
     }
   }
   game.drawFlying(ctx, t);
-
-  uiT -= dt;
-  if (uiT <= 0) { uiT = 0.25; ui.refresh(); }
-  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+pendR = requestAnimationFrame(frame);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 power = new Power({ focus, game, ui, snd, onResume: resumeLoop });

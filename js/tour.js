@@ -3,9 +3,10 @@ const STEPS = [
   { ico: '👋', t: 'Hoş geldin!', d: 'Burası senin çalışma köşen. 30 saniyede neyin nerede olduğunu göstereyim.' },
   { el: 'dkToday', ico: '🌅', t: 'Bugün', d: 'Günün 3 işini yaz, bitirdikçe işaretle. Her gün uğradıkça serin büyür, haftalık grafiğin dolar.' },
   { el: 'dkFocus', ico: '⏱', t: 'Odak sayacı', d: 'Pomodoro ve diğer teknikler. Bir işe odaklan, sonra mola ver. Uygulamayı kapatsan bile süre doğru sayılır.' },
-  { el: 'dkRadio', ico: '📻', t: 'Radyo ve ortam sesi', d: 'Lo-fi radyolar, yağmur, şömine, kafe… Telefon kilitliyken de çalar; kalan süre kilit ekranında görünür.' },
+  { el: 'dkRadio', ico: '🎧', t: 'Sesler', d: 'Yağmur, şömine, kafe… ya da lo-fi ve canlı radyolar. Hepsi tek yerde, birlikte de çalar. Telefon kilitliyken de sürer.' },
   { el: 'btnZen', ico: '🪟', t: 'Pencereyi izle', d: 'Oda kaybolur, manzara ve sayaç kalır. 🌙 düğmesiyle ekranı karartıp pilini koruyabilirsin.' },
-  { el: 'dkEdit', ico: '⚙', t: 'Düzenle ve Ayarlar', d: 'Odanı süsle. Ayarlar sekmesinde ana ekrana kurma, kilit ekranı bildirimi ve yedek alma var.' },
+  { el: 'dkEdit', ico: '🛋', t: 'Odam', d: 'Masanı, duvarını, manzaranı değiştir; çerçeveye kendi fotoğrafını koy. Odaya iki parmakla yakınlaşıp bakabilirsin.' },
+  { el: 'btnSet', ico: '⚙', t: 'Ayarlar', d: 'Ana ekrana kurma, kilit ekranında süre, pil ve yedek alma burada.' },
   { ico: '🌱', t: 'Hazırsın', d: 'Odaya dokunarak da keşfedebilirsin: laptop, takvim, kitaplar, kedi… Hadi günün ilk işini yazalım.', last: true },
 ];
 

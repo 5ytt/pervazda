@@ -92,9 +92,10 @@ export class Room {
   }
 
   // ---------- Arka plan: duvar, tavan, zemin, pencere, kitaplık ----------
-  drawBack(ctx, env) {
+  // Üç parça: pencerenin arkası (drawBase), canlı pencere (drawWindow), önündeki durağan eşyalar (drawMid).
+  // main.js durağan parçaları katmana çizip saklar; her karede yalnızca hareketli yerler yenilenir.
+  drawBase(ctx, env) {
     const s = env.s;
-    this.regions = [];
     const D = s.design || {};
     const wall = D.wall || this.style(s, 'wall').color;
     const lum = (() => { const h = wall.replace('#', ''); const n = parseInt(h, 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; })();
@@ -173,7 +174,11 @@ export class Room {
 
     if (this.has(s, 'fairy')) this.drawFairy(ctx, env, false);
     if (this.has(s, 'painting')) this.drawPainting(ctx, env);
-    this.drawWindow(ctx, env);
+  }
+
+  drawMid(ctx, env) {
+    const s = env.s;
+    this.steam = null;
     drawSeasonDecor(ctx, env);
     if (this.has(s, 'candles')) this.drawCandles(ctx, env, false);
     this.drawClock(ctx, env);
@@ -189,6 +194,12 @@ export class Room {
     if (this.has(s, 'armchair')) this.drawArmchair(ctx, env);
     if (this.has(s, 'floorlamp')) this.drawLamp(ctx, env);
     if (this.has(s, 'monstera')) this.drawMonstera(ctx, env);
+  }
+
+  // Katmanın üstünde canlı kalan küçük ayrıntılar: mum alevi, bardağın buharı
+  drawFx(ctx, env) {
+    if (this.has(env.s, 'candles') && env.s.room.candlesOn !== false) this.drawFlames(ctx, env);
+    if (this.steam && !env.watch) this.drawSteam(ctx, env, this.steam.x, this.steam.top);
   }
 
   // Akvaryumun önünde kalanlar
@@ -1162,6 +1173,21 @@ export class Room {
     this.regions.push({ id: 'macrame', x: x - 45, y: py - 80, w: 90, h: 260 });
   }
 
+  drawFlames(ctx, env) {
+    const sill = WIN.y + WIN.h + 4, t = env.t, c0 = WIN.x + WIN.w - 70;
+    for (const [cx, ch] of [[c0, 46], [c0 + 28, 30], [c0 + 52, 38]]) {
+      const top = sill - ch, fl = 1 + Math.sin(t * 13 + cx) * 0.08 + Math.sin(t * 7.3 + cx * 0.3) * 0.07;
+      ctx.fillStyle = '#ffcf6a';
+      ctx.beginPath();
+      ctx.ellipse(cx + Math.sin(t * 5 + cx) * 0.8, top - 12, 4.2, 9 * fl, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#fff6d6';
+      ctx.beginPath();
+      ctx.ellipse(cx, top - 10, 2, 4.5 * fl, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+
   drawCandles(ctx, env, glow) {
     const sill = WIN.y + WIN.h + 4, on = env.s.room.candlesOn !== false, t = env.t, c0 = WIN.x + WIN.w - 70;
     const cs = [[c0, 46, '#f3ead8'], [c0 + 28, 30, '#e9d3b4'], [c0 + 52, 38, '#f3ead8']];
@@ -1183,19 +1209,10 @@ export class Room {
         const fl = 1 + Math.sin(t * 13 + cx) * 0.08 + Math.sin(t * 7.3 + cx * 0.3) * 0.07;
         if (glow) {
           const g = ctx.createRadialGradient(cx, top - 12, 0, cx, top - 12, 110 * fl);
-          g.addColorStop(0, 'rgba(255,180,90,0.35)');
+          g.addColorStop(0, `rgba(255,180,90,${0.1 + env.night * 0.25})`);
           g.addColorStop(1, 'rgba(255,170,80,0)');
           ctx.fillStyle = g;
           ctx.fillRect(cx - 120, top - 130, 240, 240);
-        } else {
-          ctx.fillStyle = '#ffcf6a';
-          ctx.beginPath();
-          ctx.ellipse(cx + Math.sin(t * 5 + cx) * 0.8, top - 12, 4.2, 9 * fl, 0, 0, TAU);
-          ctx.fill();
-          ctx.fillStyle = '#fff6d6';
-          ctx.beginPath();
-          ctx.ellipse(cx, top - 10, 2, 4.5 * fl, 0, 0, TAU);
-          ctx.fill();
         }
       }
     }
@@ -2092,21 +2109,24 @@ export class Room {
       ctx.textAlign = 'center';
       ctx.fillText('♥', mx - 4, top - 10);
     }
-    if (warm && fill > 0.05) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 3; i++) {
-        const ph = (t * 0.45 + i / 3) % 1, bx = mx - 7 + i * 7;
-        ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.8;
-        ctx.beginPath();
-        ctx.moveTo(bx, top - 56 - ph * 10);
-        ctx.bezierCurveTo(bx - 8, top - 68 - ph * 20, bx + 8, top - 80 - ph * 25, bx + Math.sin(t * 2 + i) * 5, top - 96 - ph * 30);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.lineCap = 'butt';
+    if (warm && fill > 0.05) this.steam = { x: mx, top };
+  }
+
+  drawSteam(ctx, env, mx, top) {
+    const t = env.t;
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const ph = (t * 0.45 + i / 3) % 1, bx = mx - 7 + i * 7;
+      ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(bx, top - 56 - ph * 10);
+      ctx.bezierCurveTo(bx - 8, top - 68 - ph * 20, bx + 8, top - 80 - ph * 25, bx + Math.sin(t * 2 + i) * 5, top - 96 - ph * 30);
+      ctx.stroke();
     }
+    ctx.globalAlpha = 1;
+    ctx.lineCap = 'butt';
   }
 
   drawCuteClock(ctx, env, cx, base) {
@@ -3003,7 +3023,7 @@ export class Room {
     ctx.fillStyle = css(mix('#efd3d6', '#141820', n * 0.3));
     ctx.beginPath(); ctx.ellipse(0, -10, 62, 13, 0, 0, TAU); ctx.fill();
     ctx.translate(0, -12);
-    this.catBlink -= 1 / 60;
+    this.catBlink -= env.dt || 1 / 30;
     if (this.catBlink < -3 - Math.random() * 3) this.catBlink = 0.15;
     const eyesOpen = (cx, cy, lookX = 1.5, lookY = -1) => {
       if (this.catBlink > 0) { ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 4, cy); ctx.lineTo(cx + 4, cy); ctx.stroke(); return; }
@@ -3204,8 +3224,10 @@ export class Room {
       ctx.fillRect(x + 20, y - 60, 180, 180);
     }
     ctx.restore();
+  }
 
-    // radyodan süzülen notalar
+  // radyodan süzülen notalar
+  drawNotes(ctx) {
     for (const n of this.notes) {
       const a = Math.min(1, n.t * 2) * (1 - n.t / 3.2);
       ctx.fillStyle = `rgba(255,248,230,${a * 0.9})`;
@@ -3213,6 +3235,12 @@ export class Room {
       ctx.textAlign = 'center';
       ctx.fillText(n.ch, n.x + Math.sin(n.t * 2 + n.ph) * 14, n.y - n.t * 50);
     }
+  }
+
+  // perde ya da pencere kanadı hâlâ hareket ediyor mu, zar dönüyor mu?
+  busy(env) {
+    const s = env.s.room;
+    return Math.abs((s.curtainOpen ? 1 : 0) - this.curtain) > 0.01 || Math.abs((s.windowOpen ? 1 : 0) - this.win) > 0.01 || !!(this.dice && performance.now() < this.dice.until + 60);
   }
 
   hit(x, y) {
