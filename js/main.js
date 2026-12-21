@@ -1069,8 +1069,9 @@ function drawBucket(c, x, y, fill, floor) {
 // ---------- Döngü ----------
 let last = performance.now(), t = 0, tNow = 0;
 // ---------- Pil dostu kare hızı ----------
-// Telefon ısınmasın diye: kamera kayarken 60, dokunmanın hemen ardından 30, akvaryuma bakarken 24,
-// oda sakinken 15 kare. Panel açıkken oda neredeyse, tam ekran pencere açıkken tamamen durur.
+// Telefon ısınmasın diye: parmakla kaydırırken 60, dokunmanın hemen ardından 24, akvaryuma bakarken 15,
+// oda sakinken 10 kare. 20 sn dokunulmazsa (kullanıcı çalışıyor) bir kademe daha iner: 10 ve 6.
+// Yağmur, kar ve uçan kuş hızlı hareket ettiği için biraz daha sık çizilir. Tam ekran pencerede oda durur.
 let lastInput = performance.now(), pendT = 0, pendR = 0, sceneDirty = true;
 const covers = document.getElementsByClassName('ov open');
 const sheetWrap = document.getElementById('sheetWrap');
@@ -1081,6 +1082,7 @@ for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'keydown',
   if (pendT) { clearTimeout(pendT); pendT = 0; pendR = requestAnimationFrame(frame); }
 }, { passive: true, capture: true });
 
+let weatherFast = false; // yağmur ya da kar yağıyor mu
 const camMoving = (tg) => Math.abs(tg.x - base.x) * base.s > 0.4 || Math.abs(tg.y - base.y) * base.s > 0.4 || Math.abs(tg.s - base.s) / tg.s > 0.0008;
 const zooming = () => zoom.hold || zoom.k > 1.001 || !!zoom.aim;
 const isCovered = () => covers.length > 0 && !game.trans;
@@ -1090,11 +1092,13 @@ function frameBudget(now) {
   if (camMoving(camTarget()) || game.trans) return 1000 / 60;
   if (zooming()) return zoom.hold && now - lastInput > 150 ? 1000 / 30 : 1000 / 60;
   if (down && down.moved) return 1000 / 60;
-  if (sheetWrap.classList.contains('open')) return recent ? 1000 / 20 : 1000 / 8;
-  if (recent || !eco()) return 1000 / 30;
-  if (document.body.classList.contains('whdim')) return 1000 / 10;
-  if (view === 'tank') return ui.toolsOpen ? 1000 / 30 : 1000 / 24;
-  return 1000 / 15;
+  if (sheetWrap.classList.contains('open')) return recent ? 1000 / 15 : 1000 / 5;
+  if (!eco()) return 1000 / 30;
+  if (recent) return 1000 / 24;
+  const away = now - lastInput > 20000, fast = weatherFast || room.bird.st === 'in' || room.bird.st === 'out';
+  if (view === 'tank') return 1000 / (ui.toolsOpen ? 24 : away ? 10 : 15);
+  if (view === 'window') return 1000 / (fast ? (away ? 10 : 12) : away ? 6 : 10);
+  return 1000 / (away ? (fast ? 8 : 6) : 10);
 }
 function schedule() {
   if (pendR || pendT) return;
@@ -1193,6 +1197,7 @@ function frame(now) {
   const s = S();
   const ti = timeInfo();
   const { d, h, night } = ti;
+  weatherFast = ti.rain > 0.1 || ti.snow > 0.1;
   if (ti.storm && Math.random() < el / 22) { flash = 1; setTimeout(() => snd.thunder(), 700 + Math.random() * 1500); }
   flash = Math.max(0, flash - el * 2.2);
   snd.outsideTick(el, { open: !!S().room.windowOpen, rain: ti.rain, snow: ti.snow || 0, storm: ti.storm || 0, cloud: ti.cloud, night, winter: ti.winter || 0 });
